@@ -32,29 +32,38 @@
 
 ```
 dsh-whale-widget/
-├── package.json                     35 行   DSH bundle 插件元数据（dsh.bundle.patch → cordis.patch.yml）
+├── package.json                     37 行   DSH bundle 插件元数据（dsh.bundle.patch → cordis.patch.yml）
 ├── cordis.patch.yml                 15 行   插件挂载声明
-├── README.md                       471 行   安装 / 使用 / 定价 / 完整目录结构（动代码前先读它）
-├── PROVENANCE.md                    35 行   素材来源与许可范围（动 assets/ 前必读）
+├── README.md                       524 行   安装 / 使用 / 定价 / 完整目录结构（动代码前先读它）
+├── PROVENANCE.md                    37 行   素材来源与许可范围（动 assets/ 前必读）
 ├── whale-widget-prompt.md          202 行   完整规格、视觉参数、路由清单、维护提示词（二次开发入口）
 │
 ├── lib/
-│   ├── index.js                  3,953 行   宿主侧本体：23 条路由 + 记账接线 + 音效/图片/角色服务
-│   └── accounting.mjs              252 行   记账内核：定点金额运算 + 余额观测/校正账本
+│   ├── index.js                  5,060 行   宿主侧本体：路由 + 记账接线 + 音效/图片/角色服务
+│   ├── accounting.mjs              334 行   记账内核：定点金额运算 + 余额观测/校正账本
+│   └── holiday-sync.mjs            254 行   节假日无模型同步：校验 / 镜像回退 / 缓存 / 分类表
 │
 ├── assets/
-│   ├── whale-widget.js          16,853 行   前端挂件本体（**宿主按 mtime 热读这个单文件**）
+│   ├── whale-widget.js          23,599 行   前端挂件本体（**宿主按 mtime 热读这个单文件**）
 │   ├── DSH2.png / DSniang1.png / DSniang02.png   角色图与 README 展示图
 │   ├── rua.gif / bubble-petpet.gif / bubble-money1.gif
 │   ├── Ya1.mp3 / Ya2.mp3 / D1.mp3 / D2.mp3  预置音效
-│   └── minecraft-exp-orb.wav / task-end-a.wav
+│   ├── minecraft-exp-orb.wav / task-end-a.wav
+│   └── approve-default.wav / ask-default.wav / cost-default.wav   提示音默认素材
 │
 ├── tools/
-│   └── z-layer-audit.mjs            59 行   浮层 z 层级自检（CI 与发布流程都会跑）
+│   ├── z-layer-audit.mjs            59 行   浮层 z 层级自检（CI 与发布流程都会跑）
+│   ├── ci-audit.mjs                526 行   核心不变量 / 打包自检
+│   ├── ci-audit-selftest.mjs       223 行   审计脚本自身的阴性/阳性自检
+│   ├── ci-audit.allowlist.json       58 行   HTML 动态写入白名单
+│   ├── check-dead-settings.mjs     204 行   设置键与消费方契约检查
+│   ├── clock-modules-test.mjs      383 行   本地时间 / 调班调休回归
+│   ├── font-style-test.mjs         243 行   字族 / 字重 / 斜体样式联动回归
+│   └── holiday-sync-test.mjs       163 行   节假日校验 / 镜像 / 缓存回归
 │
 └── .github/workflows/
-    ├── ci.yml                       68 行   push / PR 到 main：图层审计 + 语法 + 开发机路径扫描
-    └── publish.yml                 186 行   **手动触发**：发布 npm + 建 GitHub Release
+    ├── ci.yml                      104 行   push / PR 到 main：静态审计 + 语法 + 死设置检查
+    └── publish.yml                 199 行   **手动触发**：发布 npm + 建 GitHub Release
 ```
 
 > 上面的行数会随代码变化，不是硬约束。想核对或更新，用 `git ls-tree -r --long main` 看文件清单，用 `git show main:<路径>` 自行统计行数即可；改完请顺手更新本节和 README 里对应的数字。
@@ -63,7 +72,7 @@ dsh-whale-widget/
 
 **发布是手动触发的，push 不会发版。**
 
-- **日常检查**：`.github/workflows/ci.yml` 在 push 到 `main` 和 PR 到 `main` 时自动跑，只做检查、权限 `contents: read`、**永不发布**。它跑三件事：图层自检、两个前端/宿主文件的语法检查、以及"发布副本不得含开发机绝对路径"的扫描。
+- **日常检查**：`.github/workflows/ci.yml` 在 push 到 `main` 和 PR 到 `main` 时自动跑，只做检查、权限 `contents: read`、**永不发布**。它跑图层/核心不变量/死设置审计、前端与宿主语法检查、"发布副本不得含开发机绝对路径"扫描，以及审计脚本自检和 package.json 健全性检查。三套功能回归（clock / font-style / holiday-sync）目前仍需在本地运行。
 - **真正发版**：`.github/workflows/publish.yml` **只有手动触发**（GitHub Actions 页面的 Run workflow，或 `gh workflow run publish.yml`）。它可以填一个"发版原因"（会写在 Release 说明最前面），也支持 `dry_run` 演练 —— 跑完全部门禁并生成 Release 说明，但**不发布、不建 Release**。
 - **版本号不自动递增**：发出去的版本号就是 `package.json` 里的 `version` 字段。改版本号 → push → 手动触发，才会发布 npm 并创建 `v<version>` tag 与 GitHub Release。
 - **为什么必须手动**：npm 同名版本一旦发布就**不能覆盖**，只能 deprecate。所以"某次 push 恰好带了 version 变更就自动发布"是不安全的，这一步必须有人把关。
@@ -84,10 +93,11 @@ dsh-whale-widget/
 | `.dshw-api.json`           | 自定义 API 模型注册表（**不含密钥**）          |
 | `.dshw-usage-archive.json` | 账本归档（明细 90 天 / 2 万条，逐日 365 天）   |
 | `.dshw-codex.json`         | Codex 本地会话统计缓存（**不含任何凭据**）     |
+| `.dshw-holidays.json`      | 节假日自动同步缓存（只含公开年度安排与抓取时间） |
 | `whale-roles/`             | 自定义角色图 + `roles.json` 索引               |
 | `whale-audio/`             | 音频片段 + `audio.json` 索引                   |
 | `whale-bubble-imgs/`       | 泡泡图库 + `bubble-imgs.json` 索引             |
 
 ### 关于那两个超大文件
 
-`assets/whale-widget.js`（16,853 行）和 `lib/index.js`（3,953 行）确实已经很大，我们知道而且正在计划拆分，在拆分落地之前，请按拆分友好的方式写：新逻辑尽量自成一块、少依赖全局状态、不要加深既有耦合
+`assets/whale-widget.js`（23,599 行）和 `lib/index.js`（5,060 行）确实已经很大，我们知道而且正在计划拆分，在拆分落地之前，请按拆分友好的方式写：新逻辑尽量自成一块、少依赖全局状态、不要加深既有耦合

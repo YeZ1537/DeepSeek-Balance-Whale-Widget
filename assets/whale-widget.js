@@ -13088,6 +13088,23 @@ function bubbleFontVariantsFor(familyValue) {
   if (detected && detected.length) return detected
   return BUBBLE_FONT_FALLBACK_STYLES[key] || []
 }
+// 「样式」下拉当前应当显示什么：完全由最新字体家族和检测到的 face 列表决定。
+// 旧 rawVariant 在新家族里不存在时不能沿用；没有/只有一个 face 时显示“无”，
+// 多个 face 时优先保留仍有效的已选样式，否则选常规体（再不行选排序最前的真实 face）。
+function bubbleFontStyleChoice(family, rawVariant) {
+  var all = bubbleFontVariantsFor(family) || []
+  if (all.length <= 1) return { none: true, name: '无', info: null, all: all }
+  var raw = String(rawVariant == null ? '' : rawVariant).trim().toLowerCase()
+  var found = null
+  if (raw) {
+    for (var i = 0; i < all.length; i++) if (String(all[i].name || '').toLowerCase() === raw) { found = all[i]; break }
+  }
+  if (!found) {
+    for (var j = 0; j < all.length; j++) if (all[j].weight === 400 && !all[j].italic) { found = all[j]; break }
+  }
+  if (!found) found = all[0]
+  return { none: false, name: found.name, info: found, all: all }
+}
 function bubbleFontNamedFace(family, name) {
   var raw = String(name == null ? '' : name).trim().toLowerCase()
   if (!raw) return null
@@ -13220,9 +13237,26 @@ var bubbleSysFontByFamily = {}
 var bubbleSysFontTried = false
 var bubbleSysFontLoading = false
 var bubbleSysFontWaiters = []
+// 当前仍挂载在编辑窗里的字体控件。Font Access 的结果一旦更新，除了重排泡泡，
+// 还要主动刷新所有控件的“字体/样式”标签，不能等用户再次点开下拉。
+var bubbleFontLiveRows = []
+function bubbleFontSyncLiveRows() {
+  var alive = []
+  for (var i = 0; i < bubbleFontLiveRows.length; i++) {
+    var item = bubbleFontLiveRows[i]
+    try {
+      if (item && item.head && item.head.isConnected) {
+        alive.push(item)
+        item.sync()
+      }
+    } catch (err) {}
+  }
+  bubbleFontLiveRows = alive
+}
 // 字体检测结果晚于首屏到达时，按「基础 face + 加粗下一字重 + 同字重斜体」重新排版一次。
 // 编辑器预览与正在显示的真实模块泡泡共用同一个解析入口，两处会同步更新。
 function bubbleFontDataChanged() {
+  bubbleFontSyncLiveRows()
   try { if (typeof renderBubblePv === 'function' && bubblePvEl && bubblePvEl.isConnected) renderBubblePv() } catch (err) {}
   try {
     if (bubbleShown && Array.isArray(bubbleLiveMods) && typeof bubbleRenderModules === 'function') bubbleRenderModules(bubbleLiveMods)
@@ -13375,122 +13409,6 @@ function bubbleRgbSelect(current, cb) {
   }
   return wrap
 }
-function bubbleFontEditRowLegacyUnused(getVal, setVal) {
-  // 字体选择:系统字体下拉(仅可选项,去掉自定义字体名),列表限高滚动
-  var FONT_OPTIONS = [
-    ['', '默认字体'],
-    ['"Microsoft YaHei",sans-serif', '微软雅黑'],
-    ['"PingFang SC","Microsoft YaHei",sans-serif', '苹方/雅黑'],
-    ['DengXian,"Microsoft YaHei",sans-serif', '等线'],
-    ['SimSun,serif', '宋体'],
-    ['SimHei,sans-serif', '黑体'],
-    ['KaiTi,serif', '楷体'],
-    ['FangSong,serif', '仿宋'],
-    ['STKaiti,KaiTi,serif', '华文楷体'],
-    ['"Noto Sans SC",sans-serif', 'Noto Sans SC'],
-    ['"Source Han Sans SC",sans-serif', '思源黑体'],
-    ['"Segoe UI",sans-serif', 'Segoe UI'],
-    ['Arial,Helvetica,sans-serif', 'Arial'],
-    ['Helvetica,Arial,sans-serif', 'Helvetica'],
-    ['Verdana,sans-serif', 'Verdana'],
-    ['Tahoma,sans-serif', 'Tahoma'],
-    ['"Trebuchet MS",sans-serif', 'Trebuchet MS'],
-    ['"Times New Roman",serif', 'Times New Roman'],
-    ['Georgia,serif', 'Georgia'],
-    ['"Courier New",monospace', 'Courier New'],
-    ['Consolas,monospace', 'Consolas'],
-    ['Impact,fantasy', 'Impact'],
-    ['"Comic Sans MS",cursive', 'Comic Sans MS'],
-  ]
-  var row = document.createElement('div')
-  row.className = 'dshwv-audiorow'
-  var fl = document.createElement('span')
-  fl.textContent = '字体'
-  row.appendChild(fl)
-  var box = document.createElement('div')
-  box.className = 'dshwv-rgbwrap dshwv-fontwrap'
-  var head = document.createElement('button')
-  head.type = 'button'
-  head.className = 'dshwv-rgbhead'
-  head.title = '选择系统字体'
-  box.appendChild(head)
-  var menu = document.createElement('div')
-  menu.className = 'dshwv-rgbmenu dshwv-fontmenu'
-  function currentVal() { return getVal ? String(getVal() || '') : '' }
-  function labelOf(v) {
-    for (var i = 0; i < FONT_OPTIONS.length; i++) if (FONT_OPTIONS[i][0] === v) return FONT_OPTIONS[i][1]
-    if (v) return String(v).slice(0, 14)
-    return '默认字体'
-  }
-  function syncHead() {
-    var v = currentVal()
-    head.textContent = labelOf(v)
-    head.style.fontFamily = v || ''
-    head.title = '当前: ' + (v || '默认字体') + ';点击选择系统字体'
-  }
-  function optionList() {
-    var list = []
-    var seen = {}
-    for (var i = 0; i < FONT_OPTIONS.length; i++) { list.push(FONT_OPTIONS[i]); seen[FONT_OPTIONS[i][0]] = true }
-    for (var s = 0; s < bubbleSysFontList.length; s++) {
-      if (!seen[bubbleSysFontList[s].v]) { seen[bubbleSysFontList[s].v] = true; list.push([bubbleSysFontList[s].v, bubbleSysFontList[s].l]) }
-    }
-    return list
-  }
-  function fill() {
-    menu.innerHTML = ''
-    var cur = currentVal()
-    var all = optionList()
-    for (var i = 0; i < all.length; i++) {
-      (function (fv, flab) {
-        var o = document.createElement('div')
-        o.className = 'dshwv-rgbopt' + (fv === cur ? ' dshwv-rgbcur' : '')
-        o.textContent = flab
-        o.style.fontFamily = fv || ''
-        o.addEventListener('click', function () {
-          if (setVal) setVal(fv)
-          closeFontMenu()
-          syncHead()
-          fill()
-        })
-        menu.appendChild(o)
-      })(all[i][0], all[i][1])
-    }
-  }
-  box.appendChild(menu)
-  function closeFontMenu() {
-    menu.classList.remove('dshwv-rgbopen')
-    bubbleFontOpenMenu = null
-  }
-  head.addEventListener('click', function (e) {
-    e.stopPropagation()
-    if (bubbleFontOpenMenu === menu) { closeFontMenu(); return }
-    if (bubbleFontOpenMenu) bubbleFontOpenMenu.classList.remove('dshwv-rgbopen')
-    fill()
-    bubbleFontOpenMenu = menu
-    dshwDropOpen(menu, head)
-    // 尽力补入系统字体(授权成功后若菜单仍开着则即时刷新)
-    refreshSystemFonts(function () {
-      if (bubbleFontOpenMenu === menu && menu.classList.contains('dshwv-rgbopen')) {
-        fill()
-        dshwDropOpen(menu, head)
-      }
-    })
-  })
-  if (!window.__dshwFontDocBound) {
-    window.__dshwFontDocBound = true
-    document.addEventListener('pointerdown', function (e) {
-      if (!bubbleFontOpenMenu) return
-      try { if (e.target && e.target.closest && (e.target.closest('.dshwv-fontwrap') || e.target.closest('.dshwv-rgbmenu'))) return } catch (err) {}
-      bubbleFontOpenMenu.classList.remove('dshwv-rgbopen')
-      bubbleFontOpenMenu = null
-    }, true)
-  }
-  row.appendChild(box)
-  syncHead()
-  fill()
-  return row
-}
 // 新的字体/样式双下拉。getStyle/setStyle 可选；未提供时仍显示可用样式，
 // 样式选择只读展示但不会写入。所有历史调用点都已传入第四个参数。
 function bubbleFontEditRow(getVal, setVal, getStyle, setStyle) {
@@ -13560,20 +13478,8 @@ function bubbleFontEditRow(getVal, setVal, getStyle, setStyle) {
     head.style.fontStyle = 'normal'
     head.title = '当前: ' + labelOf(v) + ';点击选择已安装字体'
   }
-  function variantList() { return bubbleFontVariantsFor(currentVal()) || [] }
   function selectedVariant() {
-    var all = variantList()
-    if (all.length <= 1) return { none: true, name: '无', info: null, all: all }
-    var raw = rawVariant().toLowerCase()
-    var found = null
-    if (raw) {
-      for (var i = 0; i < all.length; i++) if (all[i].name.toLowerCase() === raw) { found = all[i]; break }
-    }
-    if (!found) {
-      for (var j = 0; j < all.length; j++) if (all[j].weight === 400 && !all[j].italic) { found = all[j]; break }
-    }
-    if (!found) found = all[0]
-    return { none: false, name: found.name, info: found, all: all }
+    return bubbleFontStyleChoice(currentVal(), rawVariant())
   }
   function syncStyleHead() {
     var chosen = selectedVariant()
@@ -13603,13 +13509,17 @@ function bubbleFontEditRow(getVal, setVal, getStyle, setStyle) {
         o.style.fontFamily = fv
         o.addEventListener('click', function () {
           var oldValue = currentVal()
+          var familyChanged = !sameFamily(oldValue, fv)
           if (setVal) setVal(fv)
           // 真正换字体家族时才重置样式；新家族若没有对应字重/斜体，由 setter 回退旧版合成效果。
-          if (setStyle && !sameFamily(oldValue, fv)) setStyle('')
+          if (setStyle && familyChanged) setStyle('')
           closeMenus()
           syncHeads()
           fillFamily()
           fillStyle()
+          // 新字体可能刚被发现、真实 style 列表还没到：立即刷新一次；若查询仍在进行，
+          // 结果返回后会通过注册表与 afterFontData 自动把“无”更新为 Regular 等真实样式。
+          if (familyChanged) refreshSystemFonts(function () { afterFontData(null, null) })
         })
         menu.appendChild(o)
       })(all[i][0], all[i][1])
@@ -13688,6 +13598,7 @@ function bubbleFontEditRow(getVal, setVal, getStyle, setStyle) {
   fillStyle()
   // 供外部「斜体」勾选框/程序化改样式后，立即刷新这两个下拉的显示内容。
   row.__dshwFontSync = syncHeads
+  bubbleFontLiveRows.push({ head: styleHead, sync: syncHeads })
   return row
 }
 function bubbleFontSyncRow(row) {

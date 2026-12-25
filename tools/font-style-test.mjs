@@ -132,6 +132,29 @@ assert.equal(box.bubbleFontVariantsFor('"Solo Font",sans-serif').length, 1)
 assert.ok(box.bubbleFontVariantsFor('"FakeFamily",sans-serif').length > 1)
 assert.equal(box.bubbleFontVariantsFor('"Microsoft YaHei",sans-serif').some(x => x.weight === 300), true)
 
+// —— 换字体后的“样式”栏标签必须立即按新字体决定，不沿用旧字体的无/旧样式 ——
+{
+  const choice = (family, raw) => {
+    const c = box.bubbleFontStyleChoice(family, raw)
+    return { none: c.none, name: c.name }
+  }
+  // 单一样式字体 A：无论旧 m.fontVariant 是空还是 Regular，都显示“无”。
+  assert.deepEqual(plain(choice('Solo Font', '')), { none: true, name: '无' })
+  assert.deepEqual(plain(choice('Solo Font', 'Regular')), { none: true, name: '无' })
+  // 从多字重切到 A 后 setter 清空基础样式；再切到多字重 B 时必须马上是 Regular。
+  const afterA = box.bubbleFontFamilyResetResult('Solo Font', 'Regular', false, 400)
+  assert.deepEqual(plain(afterA), { variant: '', italic: false })
+  assert.equal(choice('Solo Font', afterA.variant).none, true)
+  const afterB = box.bubbleFontFamilyResetResult('RichFont', afterA.variant, false, 400)
+  assert.deepEqual(plain(afterB), { variant: '', italic: false })
+  assert.deepEqual(plain(choice('RichFont', afterB.variant)), { none: false, name: 'Regular' })
+  // 检测结果尚未到达时暂时为“无”；同一份数据晚到后，同样的空 variant 必须是无→Regular。
+  assert.deepEqual(plain(choice('MissingFamily,sans-serif', '')), { none: true, name: '无' })
+  // 新家族里仍有效的显式 face 保留；旧家族遗留但不存在的名字回退为 Regular，而不是“无”。
+  assert.deepEqual(plain(choice('RichFont', 'Bold Italic')), { none: false, name: 'Bold Italic' })
+  assert.deepEqual(plain(choice('RichFont', 'Narrow Italic')), { none: false, name: 'Regular' })
+}
+
 // —— 加粗：在真实检测到的 styles 中选「比基础字重更重一级」；不改基础样式 ——
 {
   assert.deepEqual(Array.from(box.bubbleFontVariantsFor('RichFont'), x => x.name), [
