@@ -15,7 +15,9 @@ const start = source.indexOf('  // ===== 本地时间模块')
 const end = source.indexOf('\nfunction bubbleModuleSummary', start)
 assert.ok(start > 0 && end > start, 'whale-widget.js 中找不到本地时间模块边界')
 const box = {
-  state: { peakHolidays: [], peakMakeupDays: [] },
+  state: { peakHolidays: [], peakMakeupDays: [], peakStatutoryDays: [] },
+  BUBBLE_DEFAULT_FONT_FAMILY: '"Microsoft YaHei",sans-serif',
+  BUBBLE_DEFAULT_FONT_VARIANT: 'Regular',
   console,
   setInterval: () => 1,
   clearInterval: () => {},
@@ -24,11 +26,12 @@ vm.createContext(box)
 vm.runInContext(source.slice(start, end), box, { filename: 'whale-widget.clock-modules.js' })
 
 const TEAL = '#009999'
-const BLUE = '#0000ff'
+const PURPLE = '#990099'
+const YAHEI = '"Microsoft YaHei",sans-serif'
 const plain = value => JSON.parse(JSON.stringify(value))
 const at = iso => new Date(iso).getTime()
-const snapshot = (iso, holidays = box.BUBBLE_CLOCK_FALLBACK_HOLIDAYS, makeup = box.BUBBLE_CLOCK_FALLBACK_MAKEUP_DAYS) =>
-  box.bubbleClockSnapshot(at(iso), holidays, makeup)
+const snapshot = (iso, holidays = box.BUBBLE_CLOCK_FALLBACK_HOLIDAYS, makeup = box.BUBBLE_CLOCK_FALLBACK_MAKEUP_DAYS, statutory = box.BUBBLE_CLOCK_FALLBACK_STATUTORY_DAYS) =>
+  box.bubbleClockSnapshot(at(iso), holidays, makeup, statutory)
 
 // —— 默认显示值与三组样例（农历去掉末尾“日”；低谷时段已包含周末/节假日）——
 {
@@ -190,36 +193,44 @@ assert.equal(box.BUBBLE_CLOCK_LUNAR_DAYS.includes('二十日'), false)
   assert.equal(box.bubbleClockRowText(m, at('2026-12-28T12:00:00+08:00')), '星期一|月曜日')
 }
 
-// —— 默认值与新的颜色字段：空闲色默认青 #009999；调班色默认蓝 #0000ff ——
+// —— 默认值与颜色字段：空闲/调休青 #009999；调班紫 #990099；每种底色默认无 ——
 {
-  assert.equal(TEAL, '#009999')
-  assert.equal(BLUE, '#0000ff')
   assert.equal(box.BUBBLE_CLOCK_IDLE_COLOR, TEAL)
-  assert.equal(box.BUBBLE_CLOCK_MAKEUP_COLOR, BLUE)
+  assert.equal(box.BUBBLE_CLOCK_MAKEUP_COLOR, PURPLE)
   assert.deepEqual(plain(box.bubbleClockNewModule('clockDate')), {
-    type: 'clockDate', tpl: '{yyyy}/{mm}/{dd}', size: 4, bold: true, color: '#000000',
-    autoIdleColor: true, idleRgb: '', idleColor: TEAL, autoMakeupColor: true, makeupRgb: '', makeupColor: BLUE,
+    type: 'clockDate', tpl: '{yyyy}/{mm}/{dd}', size: 4, color: '#000000', fontFamily: YAHEI, fontVariant: 'Regular', bold: false, italic: false,
+    autoIdleColor: true, idleRgb: '', idleColor: TEAL, idleBg: '', idleBgRgb: '',
+    autoMakeupColor: true, makeupRgb: '', makeupColor: PURPLE, makeupBg: '', makeupBgRgb: '',
   })
   assert.equal(box.bubbleClockNewModule('clockGanzhi').tpl, '{ganzhi-y}-{ganzhi-m}-{ganzhi-d}')
   assert.equal(box.bubbleClockNewModule('clockGanzhi').autoIdleColor, undefined)
   assert.equal(box.bubbleClockNewModule('clockLunar').tpl, '{lunar-m}月{lunar-d}')
-  assert.equal(box.bubbleClockNewModule('clockGanzhi').autoIdleColor, undefined)
+  for (const type of ['clockDate', 'clockGanzhi', 'clockLunar', 'clockTime', 'clockWeekday']) {
+    const m = box.bubbleClockNewModule(type)
+    assert.equal(m.fontFamily, YAHEI, type + ' default font')
+    assert.equal(m.fontVariant, 'Regular', type + ' default style')
+    assert.equal(m.bold, false)
+    assert.equal(m.italic, false)
+  }
   const tm = box.bubbleClockNewModule('clockTime')
   assert.equal(tm.size, 7)
-  assert.deepEqual(plain({ autoIdleColor: tm.autoIdleColor, idleColor: tm.idleColor, idleRgb: tm.idleRgb }), { autoIdleColor: true, idleColor: TEAL, idleRgb: '' })
+  assert.deepEqual(plain({ autoIdleColor: tm.autoIdleColor, idleColor: tm.idleColor, idleRgb: tm.idleRgb, idleBg: tm.idleBg, idleBgRgb: tm.idleBgRgb }), { autoIdleColor: true, idleColor: TEAL, idleRgb: '', idleBg: '', idleBgRgb: '' })
   const wm = box.bubbleClockNewModule('clockWeekday')
   assert.equal(wm.tpl, '星期{week}|{week-qiyao}曜日')
-  assert.deepEqual(plain({ autoIdleColor: wm.autoIdleColor, idleColor: wm.idleColor, idleRgb: wm.idleRgb }), { autoIdleColor: true, idleColor: TEAL, idleRgb: '' })
-  assert.equal(box.bubbleClockNewModule('clockWeekday').autoMakeupColor, undefined)
+  assert.deepEqual(plain({ autoIdleColor: wm.autoIdleColor, idleColor: wm.idleColor, idleRgb: wm.idleRgb, idleBg: wm.idleBg, idleBgRgb: wm.idleBgRgb }), { autoIdleColor: true, idleColor: TEAL, idleRgb: '', idleBg: '', idleBgRgb: '' })
+  assert.equal(wm.autoMakeupColor, undefined)
 }
 
-// —— 勾选文案、默认色名称与开关行为 ——
+// —— 勾选文案、默认色名称、底色字段与开关行为 ——
 {
   const ds = plain(box.bubbleClockSpecs('clockDate'))
   assert.deepEqual(ds.map(x => x.label), ['法定节假日应用空闲色', '调班周六日应用调班色'])
-  assert.deepEqual(ds.map(x => [x.colorLabel, x.defaultHex, x.defaultText]), [['空闲色', TEAL, '默认青'], ['调班色', BLUE, '默认蓝']])
-  assert.deepEqual(plain(box.bubbleClockSpecs('clockTime')).map(x => x.label), ['低谷时段应用空闲色'])
-  assert.deepEqual(plain(box.bubbleClockSpecs('clockWeekday')).map(x => x.label), ['周六、日应用空闲色'])
+  assert.deepEqual(ds.map(x => [x.colorLabel, x.defaultHex, x.defaultText, x.bgKey, x.bgRgbKey]), [
+    ['空闲色', TEAL, '默认青', 'idleBg', 'idleBgRgb'],
+    ['调班色', PURPLE, '默认紫', 'makeupBg', 'makeupBgRgb'],
+  ])
+  assert.deepEqual(plain(box.bubbleClockSpecs('clockTime')).map(x => [x.label, x.defaultHex, x.defaultText, x.bgKey, x.bgRgbKey]), [['低谷时段应用空闲色', TEAL, '默认青', 'idleBg', 'idleBgRgb']])
+  assert.deepEqual(plain(box.bubbleClockSpecs('clockWeekday')).map(x => [x.label, x.defaultHex, x.defaultText, x.bgKey, x.bgRgbKey]), [['周六、日应用空闲色', TEAL, '默认青', 'idleBg', 'idleBgRgb']])
   assert.equal(box.bubbleClockSpecs('clockGanzhi').length, 0)
   assert.equal(box.bubbleClockSpecs('clockLunar').length, 0)
 
@@ -243,6 +254,118 @@ assert.equal(box.BUBBLE_CLOCK_LUNAR_DAYS.includes('二十日'), false)
   assert.equal(box.bubbleClockActiveAccent(weekMod, makeupSnap), '')
 }
 
+// —— 时间模块特殊状态的底色：默认无；可独立设纯色或跑马灯，不与普通底色串用 ——
+{
+  const dm = box.bubbleClockNewModule('clockDate')
+  assert.deepEqual(plain(box.bubbleClockPaintOf(dm, 'idle')), { textRgb: '', textColor: TEAL, bgRgb: '', bgColor: '' })
+  assert.deepEqual(plain(box.bubbleClockPaintOf(dm, 'makeup')), { textRgb: '', textColor: PURPLE, bgRgb: '', bgColor: '' })
+  dm.idleBg = '#dbe4f5'
+  assert.deepEqual(plain(box.bubbleClockPaintOf(dm, 'idle')), { textRgb: '', textColor: TEAL, bgRgb: '', bgColor: '#dbe4f5' })
+  dm.idleBg = ''
+  dm.idleBgRgb = 'bamboo'
+  assert.deepEqual(plain(box.bubbleClockPaintOf(dm, 'idle')), { textRgb: '', textColor: TEAL, bgRgb: 'bamboo', bgColor: '' })
+  dm.idleRgb = 'rouge'
+  assert.deepEqual(plain(box.bubbleClockPaintOf(dm, 'idle')), { textRgb: 'rouge', textColor: '', bgRgb: 'bamboo', bgColor: '' })
+  dm.makeupBg = '#ffeeaa'
+  dm.makeupBgRgb = 'lavender'
+  assert.deepEqual(plain(box.bubbleClockPaintOf(dm, 'makeup')), { textRgb: '', textColor: PURPLE, bgRgb: 'lavender', bgColor: '' })
+  dm.bg = '#eeeeee'
+  dm.bgRgb = ''
+  assert.deepEqual(plain(box.bubbleClockPaintOf(dm, '')), { textRgb: '', textColor: '#000000', bgRgb: '', bgColor: '#eeeeee' })
+  const tm = box.bubbleClockNewModule('clockTime')
+  tm.idleBg = '#abcdef'
+  assert.equal(box.bubbleClockPaintOf(tm, 'idle').bgColor, '#abcdef')
+  assert.equal(box.bubbleClockPaintOf(tm, '').bgColor, '')
+  const wm = box.bubbleClockNewModule('clockWeekday')
+  wm.idleBgRgb = 'mint'
+  assert.equal(box.bubbleClockPaintOf(wm, 'idle').bgRgb, 'mint')
+  assert.equal(box.bubbleClockPaintOf(wm, '').bgRgb, '')
+}
+
+// —— 调班调休：五类日期优先级与默认/简洁两种文案 ——
+{
+  for (const d of ['2026-01-01', '2026-02-16', '2026-04-05', '2026-05-02', '2026-06-19', '2026-09-25', '2026-10-03', '2027-02-05', '2027-05-02', '2027-10-03']) {
+    assert.ok(box.BUBBLE_CLOCK_FALLBACK_STATUTORY_DAYS.includes(d), 'statutory ' + d)
+  }
+  assert.equal(box.BUBBLE_CLOCK_FALLBACK_STATUTORY_DAYS.length, 26)
+  const kinds = [
+    ['2026-12-24T10:00:00+08:00', 'weekday', false],
+    ['2026-12-26T10:00:00+08:00', 'weekend', true],
+    ['2026-01-01T10:00:00+08:00', 'holiday', false],
+    ['2026-01-02T10:00:00+08:00', 'adjusted', false],
+    ['2026-01-04T10:00:00+08:00', 'makeup', true],
+    ['2026-04-05T10:00:00+08:00', 'holiday', true], // 法定节假日适逢周日：节假优先于周末
+    ['2026-05-02T10:00:00+08:00', 'holiday', true], // 劳动节法定假期落在周六
+    ['2026-02-20T10:00:00+08:00', 'adjusted', false], // 春节区间内周五，非法定当天 → 调休
+    ['2026-02-21T10:00:00+08:00', 'weekend', true], // 春节区间内普通周六（非法定当天）→ 周末
+    ['2026-04-06T10:00:00+08:00', 'adjusted', false],
+    ['2027-02-09T10:00:00+08:00', 'adjusted', false],
+    ['2027-05-03T10:00:00+08:00', 'adjusted', false],
+    ['2027-05-08T10:00:00+08:00', 'makeup', true],
+  ]
+  const wr = box.bubbleWorkrestNewModule()
+  for (const [iso, kind, weekend] of kinds) {
+    const s = snapshot(iso)
+    assert.equal(s.dayKind, kind, iso)
+    assert.equal(s.isWeekend, weekend, 'weekend flag ' + iso)
+    wr.workrestStyle = 'default'
+    const word = { weekday: '周中', weekend: '周末', holiday: '节假', adjusted: '调休', makeup: '调班' }[kind]
+    assert.equal(box.bubbleWorkrestRowText(wr, s), word, iso)
+    wr.workrestStyle = 'compact'
+    assert.equal(box.bubbleWorkrestRowText(wr, s), kind === 'weekday' || kind === 'makeup' ? '班' : '休', 'compact ' + iso)
+  }
+  // 只认一个占位符 {status}，其余文字原样保留
+  wr.workrestStyle = 'default'
+  wr.tpl = '今天{status}!'
+  assert.equal(box.bubbleWorkrestRowText(wr, snapshot('2026-01-02T10:00:00+08:00')), '今天调休!')
+  wr.workrestStyle = 'compact'
+  assert.equal(box.bubbleWorkrestRowText(wr, snapshot('2026-01-02T10:00:00+08:00')), '今天休!')
+  wr.tpl = ''
+  wr.workrestStyle = 'default'
+  assert.equal(box.bubbleWorkrestRowText(wr, snapshot('2026-01-01T10:00:00+08:00')), '节假')
+}
+
+// —— 调班调休默认配置、五种颜色/底色独立；统一默认颜色 ——
+{
+  const wr = box.bubbleWorkrestNewModule()
+  assert.equal(wr.type, 'workrest')
+  assert.equal(wr.tpl, '{status}')
+  assert.equal(wr.workrestStyle, 'default')
+  assert.equal(wr.fontFamily, YAHEI)
+  assert.equal(wr.fontVariant, 'Regular')
+  assert.equal(wr.bold, false)
+  assert.equal(wr.italic, false)
+  assert.deepEqual(plain(box.BUBBLE_WORKREST_STATES.map(s => [s.label, s.short, s.colorLabel, s.defaultHex, s.defaultText])), [
+    ['周中', '班', '周中色', '#990000', '默认红'],
+    ['周末', '休', '周末色', '#000099', '默认蓝'],
+    ['节假', '休', '节假色', '#009900', '默认绿'],
+    ['调休', '休', '调休色', '#009999', '默认青'],
+    ['调班', '班', '调班色', '#990099', '默认紫'],
+  ])
+  for (const s of box.BUBBLE_WORKREST_STATES) {
+    assert.equal(wr[s.colorKey], s.defaultHex)
+    assert.equal(wr[s.rgbKey], '')
+    assert.equal(wr[s.bgKey], '')
+    assert.equal(wr[s.bgRgbKey], '')
+  }
+  const paint = iso => plain(box.bubbleWorkrestPaint(wr, snapshot(iso)))
+  assert.deepEqual(paint('2026-12-24T10:00:00+08:00'), { textRgb: '', textColor: '#990000', bgRgb: '', bgColor: '' })
+  assert.deepEqual(paint('2026-12-26T10:00:00+08:00'), { textRgb: '', textColor: '#000099', bgRgb: '', bgColor: '' })
+  assert.deepEqual(paint('2026-01-01T10:00:00+08:00'), { textRgb: '', textColor: '#009900', bgRgb: '', bgColor: '' })
+  assert.deepEqual(paint('2026-01-02T10:00:00+08:00'), { textRgb: '', textColor: '#009999', bgRgb: '', bgColor: '' })
+  assert.deepEqual(paint('2026-01-04T10:00:00+08:00'), { textRgb: '', textColor: '#990099', bgRgb: '', bgColor: '' })
+  // 自定义某一状态的文字渐变/底色，不影响其他状态；简洁样式仍取同一套五态色
+  wr.holidayRgb = 'rouge'
+  wr.holidayBg = '#ffeecc'
+  assert.deepEqual(paint('2026-01-01T10:00:00+08:00'), { textRgb: 'rouge', textColor: '', bgRgb: '', bgColor: '#ffeecc' })
+  wr.workrestStyle = 'compact'
+  assert.deepEqual(paint('2026-01-01T10:00:00+08:00'), { textRgb: 'rouge', textColor: '', bgRgb: '', bgColor: '#ffeecc' })
+  assert.deepEqual(paint('2026-12-24T10:00:00+08:00'), { textRgb: '', textColor: '#990000', bgRgb: '', bgColor: '' })
+  wr.weekendBgRgb = 'lavender'
+  assert.deepEqual(paint('2026-12-26T10:00:00+08:00'), { textRgb: '', textColor: '#000099', bgRgb: 'lavender', bgColor: '' })
+  assert.deepEqual(paint('2026-01-04T10:00:00+08:00'), { textRgb: '', textColor: '#990099', bgRgb: '', bgColor: '' })
+}
+
 // —— 宿主下发的未来调班日 / 放假日会被列表读取；其他分类标签保持 ——
 box.state.peakHolidays = ['2028-01-03']
 box.state.peakMakeupDays = ['2028-01-02']
@@ -257,4 +380,4 @@ for (const type of Object.keys(box.BUBBLE_CLOCK_META)) assert.equal(box.bubbleCl
 assert.deepEqual(Array.from(box.bubbleClockTplHelpItems({ type: 'clockDate' })).map(x => x.k), ['{yyyy}', '{yy}', '{mm}', '{dd}'])
 assert.deepEqual(Array.from(box.bubbleClockTplHelpItems({ type: 'clockWeekday' })).map(x => x.k), ['{week}', '{week-qiyao}', '{week-oral}'])
 
-console.log('clock-modules-test: 全部通过（新占位符、农历日名、调班周末、自定义空闲/调班色默认值）')
+console.log('clock-modules-test: 全部通过（占位符、农历日名、调班周末、空闲/调班底色、调班调休五态分类/默认色与简洁文案）')

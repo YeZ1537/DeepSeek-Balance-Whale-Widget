@@ -8,6 +8,7 @@ import os from 'node:os'
 import path from 'node:path'
 import {
   parseHolidayYear, readHolidayCache, writeHolidayCache, holidaysFromHolidayCache, makeupDaysFromHolidayCache,
+  statutoryDaysFromHolidayCache, allKnownStatutoryDays, STATUTORY_HOLIDAY_DAYS_BY_YEAR,
   fetchHolidayYear, syncHolidayData, emptyHolidayCache, holidayYearsToFetch,
 } from '../lib/holiday-sync.mjs'
 
@@ -23,6 +24,31 @@ const FIXTURE_2028 = {
   ],
 }
 const NOW = Date.UTC(2027, 11, 30, 0, 0, 0)
+
+// —— 法定节假日当天：全年各 13 天；只对缓存里已载入的年份下发 ——
+{
+  const known = allKnownStatutoryDays()
+  assert.equal(Object.keys(known).length, 26)
+  assert.equal(STATUTORY_HOLIDAY_DAYS_BY_YEAR[2026].length, 13)
+  assert.equal(STATUTORY_HOLIDAY_DAYS_BY_YEAR[2027].length, 13)
+  for (const y of ['2026', '2027']) {
+    const list = STATUTORY_HOLIDAY_DAYS_BY_YEAR[y]
+    assert.equal(new Set(list).size, 13)
+    for (const d of list) assert.equal(d.slice(0, 4), y)
+  }
+  // 节假当天必须是放假区间里的日子；不能与补班上班日重合。
+  const rest2026 = new Set(['2026-01-01', '2026-02-16', '2026-02-19', '2026-04-05', '2026-05-01', '2026-05-02', '2026-10-03'])
+  for (const d of rest2026) assert.ok(known[d], d)
+  assert.equal(known['2026-01-02'], undefined) // 周五调休休息日，不是法定当天
+  assert.equal(known['2026-02-21'], undefined) // 普通周六，不是法定当天
+  assert.equal(known['2026-01-04'], undefined) // 调班日
+  assert.equal(known['2027-02-09'], undefined) // 春节区间内非法定当天
+  assert.ok(known['2027-02-05'])
+  assert.deepEqual(statutoryDaysFromHolidayCache(emptyHolidayCache()), {})
+  assert.deepEqual(statutoryDaysFromHolidayCache({ years: { 2028: FIXTURE_2028 } }), {})
+  const twoYears = statutoryDaysFromHolidayCache({ years: { 2026: {}, 2027: {} } })
+  assert.equal(Object.keys(twoYears).length, 26)
+}
 
 // —— 年度探测策略：当年缺失立即补拉；下一年从 11 月才开始探测 ——
 {

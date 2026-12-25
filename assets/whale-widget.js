@@ -884,10 +884,13 @@ var css = [
   '.dshwv-libdel:hover{background:#a93226}',
   // 自定义字体输入
   '.dshwv-fontinp{width:150px;box-sizing:border-box;border:1px solid rgba(32,49,112,.4);border-radius:6px;padding:3px 6px;font-size:12px;color:#203170;background:#fff}',
-  // 字体下拉:占满行宽,列表限高约 5.5 个可选项,可滚动
-  '.dshwv-fontwrap{flex:1;min-width:0}',
+  // 字体下拉缩短，为右侧「样式」（字重/斜体 face）留位置；列表仍独立滚动
+  '.dshwv-fontwrap{flex:0 1 138px;width:138px;max-width:138px;min-width:90px}',
   '.dshwv-fontwrap .dshwv-rgbhead{width:100%;box-sizing:border-box}',
   '.dshwv-rgbmenu.dshwv-fontmenu{width:220px;max-width:240px;max-height:134px}',
+  '.dshwv-fontstylewrap{flex:0 1 96px;width:96px;max-width:96px;min-width:72px}',
+  '.dshwv-fontstylewrap .dshwv-rgbhead{width:100%;box-sizing:border-box;font-weight:400}',
+  '.dshwv-rgbmenu.dshwv-fontstylemenu{width:auto!important;min-width:112px;max-width:200px;max-height:180px}',
   // 颜色下拉(纯色/跑马灯):占满可用宽、列表限高滚动
   '.dshwv-qcolwrap{flex:0 1 auto;min-width:0;width:200px;max-width:200px}',
   '.dshwv-qcolwrap .dshwv-rgbhead{width:100%;box-sizing:border-box}',
@@ -6825,10 +6828,11 @@ function usageAppendLine(body, m, below, amount) {
     div.style.wordBreak = 'break-word'
     div.style.fontSize = usageLineFontPx(m.size) + 'px'
     div.style.lineHeight = '1.4'
-    if (m.bold) div.style.fontWeight = '700'
-    if (m.italic) div.style.fontStyle = 'italic'
+    var alertFont = bubbleFontCssOf(m.fontFamily, m.fontVariant, m.bold, m.italic, 400)
+    div.style.fontFamily = alertFont.family
+    div.style.fontWeight = String(alertFont.weight)
+    if (alertFont.italic) div.style.fontStyle = 'italic'
     if (m.ul) div.style.textDecoration = 'underline'
-    if (m.fontFamily) div.style.fontFamily = m.fontFamily
     var bg = m.bg ? String(m.bg) : ''
     if (bg) { div.style.background = bg; div.style.borderRadius = '7px'; div.style.padding = '1px 8px' }
     var col = m.color ? String(m.color) : ''
@@ -7992,8 +7996,8 @@ function bubbleDefaultFirstModules() {
     {
       type: "peak",
       size: 6,
-      peakColor: "#e0433f",
-      offColor: "#2fa24c",
+      peakColor: "#990000",
+      offColor: "#009999",
       peakRgb: "",
       offRgb: "bamboo",
       bold: true,
@@ -8504,8 +8508,8 @@ var BUBBLE_DEFAULT_ITEMS = [
                             "type":  "peak",
                             "size":  4,
                             "bold":  true,
-                            "peakColor":  "#e0433f",
-                            "offColor":  "#2fa24c",
+                            "peakColor":  "#990000",
+                            "offColor":  "#009999",
                             "peakRgb":  "rouge",
                             "offRgb":  "bamboo",
                             "peakStyle":  "count",
@@ -9103,7 +9107,7 @@ function bubbleDefaultModules(kind) {
   // 这五个类型既可作普通泡泡模块，也自动出现在「按压泡泡设置」等模块化编辑器。
   // 核心纯函数只接收毫秒时间与节假日日期表，便于 tools/clock-modules-test.mjs 直接测试。
   var BUBBLE_CLOCK_IDLE_COLOR = '#009999'
-  var BUBBLE_CLOCK_MAKEUP_COLOR = '#0000ff'
+  var BUBBLE_CLOCK_MAKEUP_COLOR = '#990099'
   var BUBBLE_CLOCK_META = {
     clockDate: {
       label: '公历日期', defaultTpl: '{yyyy}/{mm}/{dd}', placeholder: '例: {yyyy}/{mm}/{dd} 或 {yy}年{mm}月{dd}日',
@@ -9142,7 +9146,7 @@ function bubbleDefaultModules(kind) {
       help: '北京时间的星期、日文曜日或中文口语星期',
       tokenHelp: [
         ['week', '星期几：一、二、三、四、五、六、日（周日用“日”）'],
-        ['week-qiyao', '日文曜日：日、月、火、水、木、金、土（配“曜日”使用）'],
+        ['week-qiyao', '日文曜日：月、火、水、木、金、土、日（配“曜日”使用）'],
         ['week-oral', '口语写法：一、二、三、四、五、六、天（周日用“天”，即星期天）'],
       ],
     },
@@ -9151,16 +9155,30 @@ function bubbleDefaultModules(kind) {
   // 同时支持纯色与跑马灯渐变。未设置时分别回落到 009999（青）/ 0000ff（蓝）。
   var BUBBLE_CLOCK_SPECS = {
     clockDate: [
-      { enableKey: 'autoIdleColor', label: '法定节假日应用空闲色', colorLabel: '空闲色', colorKey: 'idleColor', rgbKey: 'idleRgb', defaultHex: BUBBLE_CLOCK_IDLE_COLOR, defaultText: '默认青' },
-      { enableKey: 'autoMakeupColor', label: '调班周六日应用调班色', colorLabel: '调班色', colorKey: 'makeupColor', rgbKey: 'makeupRgb', defaultHex: BUBBLE_CLOCK_MAKEUP_COLOR, defaultText: '默认蓝' },
+      { enableKey: 'autoIdleColor', label: '法定节假日应用空闲色', colorLabel: '空闲色', colorKey: 'idleColor', rgbKey: 'idleRgb', bgKey: 'idleBg', bgRgbKey: 'idleBgRgb', defaultHex: BUBBLE_CLOCK_IDLE_COLOR, defaultText: '默认青' },
+      { enableKey: 'autoMakeupColor', label: '调班周六日应用调班色', colorLabel: '调班色', colorKey: 'makeupColor', rgbKey: 'makeupRgb', bgKey: 'makeupBg', bgRgbKey: 'makeupBgRgb', defaultHex: BUBBLE_CLOCK_MAKEUP_COLOR, defaultText: '默认紫' },
     ],
     clockTime: [
-      { enableKey: 'autoIdleColor', label: '低谷时段应用空闲色', colorLabel: '空闲色', colorKey: 'idleColor', rgbKey: 'idleRgb', defaultHex: BUBBLE_CLOCK_IDLE_COLOR, defaultText: '默认青' },
+      { enableKey: 'autoIdleColor', label: '低谷时段应用空闲色', colorLabel: '空闲色', colorKey: 'idleColor', rgbKey: 'idleRgb', bgKey: 'idleBg', bgRgbKey: 'idleBgRgb', defaultHex: BUBBLE_CLOCK_IDLE_COLOR, defaultText: '默认青' },
     ],
     clockWeekday: [
-      { enableKey: 'autoIdleColor', label: '周六、日应用空闲色', colorLabel: '空闲色', colorKey: 'idleColor', rgbKey: 'idleRgb', defaultHex: BUBBLE_CLOCK_IDLE_COLOR, defaultText: '默认青' },
+      { enableKey: 'autoIdleColor', label: '周六、日应用空闲色', colorLabel: '空闲色', colorKey: 'idleColor', rgbKey: 'idleRgb', bgKey: 'idleBg', bgRgbKey: 'idleBgRgb', defaultHex: BUBBLE_CLOCK_IDLE_COLOR, defaultText: '默认青' },
     ],
   }
+  // 调班调休模块的五种日期类型。默认/简洁只改变 {status} 文案；颜色和底色始终按五类分别取。
+  var BUBBLE_WORKREST_STATES = [
+    { key: 'weekday', label: '周中', short: '班', colorLabel: '周中色', colorKey: 'weekdayColor', rgbKey: 'weekdayRgb', bgKey: 'weekdayBg', bgRgbKey: 'weekdayBgRgb', defaultHex: '#990000', defaultText: '默认红' },
+    { key: 'weekend', label: '周末', short: '休', colorLabel: '周末色', colorKey: 'weekendColor', rgbKey: 'weekendRgb', bgKey: 'weekendBg', bgRgbKey: 'weekendBgRgb', defaultHex: '#000099', defaultText: '默认蓝' },
+    { key: 'holiday', label: '节假', short: '休', colorLabel: '节假色', colorKey: 'holidayColor', rgbKey: 'holidayRgb', bgKey: 'holidayBg', bgRgbKey: 'holidayBgRgb', defaultHex: '#009900', defaultText: '默认绿' },
+    { key: 'adjusted', label: '调休', short: '休', colorLabel: '调休色', colorKey: 'adjustedColor', rgbKey: 'adjustedRgb', bgKey: 'adjustedBg', bgRgbKey: 'adjustedBgRgb', defaultHex: '#009999', defaultText: '默认青' },
+    { key: 'makeup', label: '调班', short: '班', colorLabel: '调班色', colorKey: 'makeupColor', rgbKey: 'makeupRgb', bgKey: 'makeupBg', bgRgbKey: 'makeupBgRgb', defaultHex: '#990099', defaultText: '默认紫' },
+  ]
+  function bubbleIsWorkrestMod(m) { return !!(m && m.type === 'workrest') }
+  function bubbleWorkrestStateByKey(key) {
+    for (var i = 0; i < BUBBLE_WORKREST_STATES.length; i++) if (BUBBLE_WORKREST_STATES[i].key === key) return BUBBLE_WORKREST_STATES[i]
+    return BUBBLE_WORKREST_STATES[0]
+  }
+  function bubbleWorkrestStyleOf(m) { return m && m.workrestStyle === 'compact' ? 'compact' : 'default' }
   // 内置 2026–2027 是离线兜底；运行中 state.peakHolidays 会带上宿主同步到的
   // 更新年份(.dshw-holidays.json)，与鲸鱼峰谷模块共用同一份数据。
   var BUBBLE_CLOCK_BUILTIN_RANGES = [
@@ -9186,6 +9204,15 @@ function bubbleDefaultModules(kind) {
   var BUBBLE_CLOCK_FALLBACK_MAKEUP_DAYS = [
     '2026-01-04', '2026-02-14', '2026-02-28', '2026-05-09', '2026-09-20', '2026-10-10',
     '2027-01-31', '2027-02-14', '2027-05-08', '2027-09-26', '2027-10-09',
+  ]
+  // 法定节假日当天（《全国年节及纪念日放假办法》2025 起：全年 13 天）。
+  // 与 2026/2027 国务院安排核对；宿主会同时下发 state.peakStatutoryDays
+  //（来源为 lib/holiday-sync.mjs 的已公布年度表；这里只做离线兜底）。
+  var BUBBLE_CLOCK_FALLBACK_STATUTORY_DAYS = [
+    '2026-01-01', '2026-02-16', '2026-02-17', '2026-02-18', '2026-02-19', '2026-04-05',
+    '2026-05-01', '2026-05-02', '2026-06-19', '2026-09-25', '2026-10-01', '2026-10-02', '2026-10-03',
+    '2027-01-01', '2027-02-05', '2027-02-06', '2027-02-07', '2027-02-08', '2027-04-05',
+    '2027-05-01', '2027-05-02', '2027-06-09', '2027-09-15', '2027-10-01', '2027-10-02', '2027-10-03',
   ]
 
   function bubbleIsClockMod(m) {
@@ -9245,7 +9272,7 @@ function bubbleDefaultModules(kind) {
   var BUBBLE_CLOCK_STEMS = '甲乙丙丁戊己庚辛壬癸'.split('')
   var BUBBLE_CLOCK_BRANCHES = '子丑寅卯辰巳午未申酉戌亥'.split('')
   // 索引均为 getUTCDay(): 0=周日 … 6=周六。
-  // {week}=一…六/日；{week-oral}=一…六/天（周日“星期天”）；{week-qiyao}=日/月/火/水/木/金/土。
+  // {week}=一…六/日；{week-oral}=一…六/天（周日“星期天”）；{week-qiyao}=月/火/水/木/金/土/日（周一至周日）。
   var BUBBLE_CLOCK_WEEK_VALUES = ['日', '一', '二', '三', '四', '五', '六']
   var BUBBLE_CLOCK_WEEK_ORAL_VALUES = ['天', '一', '二', '三', '四', '五', '六']
   var BUBBLE_CLOCK_WEEK_QIYAO_VALUES = ['日', '月', '火', '水', '木', '金', '土']
@@ -9300,7 +9327,7 @@ function bubbleDefaultModules(kind) {
   // 纯函数：给定时刻、放假日表与调班日表，返回五行默认文本、各自占位符的值与特殊样式状态。
   // accents[type] = 'idle'（空闲色）| 'makeup'（调班色）| ''（普通样式）。
   // 日期表/调班表可以是 YYYY-MM-DD 字符串数组，也可以是 { 'YYYY-MM-DD': ... } 对象。
-  function bubbleClockSnapshot(ms, holidays, makeupDays) {
+  function bubbleClockSnapshot(ms, holidays, makeupDays, statutoryDays) {
     var n = Number(ms)
     if (!isFinite(n)) n = Date.now()
     var p = bubbleClockBeijingParts(n)
@@ -9316,6 +9343,14 @@ function bubbleDefaultModules(kind) {
     var isWeekend = p.weekday === 0 || p.weekday === 6
     var isHoliday = bubbleClockInDateSet(dateKey, holidays)
     var isMakeup = isWeekend && bubbleClockInDateSet(dateKey, makeupDays)
+    var isStatutory = bubbleClockInDateSet(dateKey, statutoryDays)
+    // 五种日期类型（节假优先于周末；调班优先于普通周末；节假日区间内非法定
+    // 节假日的周一至周五为调休；其余周六日为周末；其余周一至周五为周中）。
+    var dayKind = 'weekday'
+    if (isMakeup) dayKind = 'makeup'
+    else if (isStatutory) dayKind = 'holiday'
+    else if (isWeekend) dayKind = 'weekend'
+    else if (isHoliday) dayKind = 'adjusted'
     // 与插件峰谷口径一致：周末及法定节假日全天低谷；周一至周五仅
     // 09:00–12:00、14:00–18:00 为高峰，其余（含午间及夜间）均为低谷。
     var isPeak = !isWeekend && !isHoliday && (inMorningPeak || inAfternoonPeak)
@@ -9332,9 +9367,11 @@ function bubbleDefaultModules(kind) {
       dateKey: dateKey,
       isHoliday: isHoliday,
       isMakeup: isMakeup,
+      isStatutory: isStatutory,
       isWeekend: isWeekend,
       isPeak: isPeak,
       isLowValley: isLowValley,
+      dayKind: dayKind,
       values: {
         clockDate: dateText,
         clockGanzhi: ganzhi.text,
@@ -9377,6 +9414,17 @@ function bubbleDefaultModules(kind) {
     }
     return list
   }
+  function bubbleClockStatutoryList() {
+    var list = BUBBLE_CLOCK_FALLBACK_STATUTORY_DAYS.slice()
+    var extra = state && Array.isArray(state.peakStatutoryDays) ? state.peakStatutoryDays : []
+    for (var i = 0; i < extra.length; i++) {
+      if (typeof extra[i] === 'string' && list.indexOf(extra[i]) === -1) list.push(extra[i])
+    }
+    return list
+  }
+  function bubbleClockCurrentSnapshot(ms) {
+    return bubbleClockSnapshot(ms, bubbleClockHolidayList(), bubbleClockMakeupList(), bubbleClockStatutoryList())
+  }
   function bubbleClockTextFromSnapshot(m, snap) {
     var value = snap.values[m.type] || ''
     if (!m.tpl) return value
@@ -9386,33 +9434,37 @@ function bubbleDefaultModules(kind) {
     for (var i = 0; i < keys.length; i++) s = s.split('{' + keys[i] + '}').join(String(tokenValues[keys[i]]))
     return s
   }
-  function bubbleClockRowText(m, ms, holidays, makeupDays) {
+  function bubbleClockRowText(m, ms, holidays, makeupDays, statutoryDays) {
     return bubbleClockTextFromSnapshot(m, bubbleClockSnapshot(
       ms,
       holidays || bubbleClockHolidayList(),
       makeupDays || bubbleClockMakeupList(),
+      statutoryDays || bubbleClockStatutoryList(),
     ))
   }
   function bubbleClockTokenMap(m) {
-    var snap = bubbleClockSnapshot(Date.now(), bubbleClockHolidayList(), bubbleClockMakeupList())
+    var snap = bubbleClockCurrentSnapshot(Date.now())
     return Object.assign({}, (snap.tokens && snap.tokens[m.type]) || {})
   }
   function bubbleClockNewModule(type) {
     var meta = BUBBLE_CLOCK_META[type]
     if (!meta) return null
     var defaults = {
-      clockDate: { size: 4, bold: true, color: '#000000' },
-      clockGanzhi: { size: 4, bold: true, color: '#000000' },
-      clockLunar: { size: 4, bold: true, color: '#000000' },
-      clockTime: { size: 7, bold: true, color: '#000000' },
-      clockWeekday: { size: 4, bold: true, color: '#000000' },
+      clockDate: { size: 4 }, clockGanzhi: { size: 4 }, clockLunar: { size: 4 },
+      clockTime: { size: 7 }, clockWeekday: { size: 4 },
     }[type]
-    var m = { type: type, tpl: meta.defaultTpl, size: defaults.size, bold: defaults.bold, color: defaults.color }
+    var m = {
+      type: type, tpl: meta.defaultTpl, size: defaults.size, color: '#000000',
+      fontFamily: BUBBLE_DEFAULT_FONT_FAMILY, fontVariant: BUBBLE_DEFAULT_FONT_VARIANT,
+      bold: false, italic: false,
+    }
     var specs = bubbleClockSpecs(type)
     for (var i = 0; i < specs.length; i++) {
       m[specs[i].enableKey] = true
       m[specs[i].rgbKey] = ''
       m[specs[i].colorKey] = specs[i].defaultHex
+      m[specs[i].bgKey] = ''
+      m[specs[i].bgRgbKey] = ''
     }
     return m
   }
@@ -9483,6 +9535,35 @@ function bubbleDefaultModules(kind) {
     })
     return picker
   }
+  // 与峰谷模块底色一致：默认「无」，可选纯色（取色器）或跑马灯渐变。
+  // 未指定具体默认底色；从无切到纯色时沿用插件通用的浅色起点，用户可自行改色。
+  function bubbleClockBuildBackgroundPicker(spec, m, onChange) {
+    var bgKey = spec.bgKey
+    var bgRgbKey = spec.bgRgbKey
+    if (!bgKey || !bgRgbKey) return null
+    var fallbackBg = '#dbe4f5'
+    function changed() {
+      try { if (typeof onChange === 'function') onChange() } catch (err) {}
+    }
+    function setBgHex(hex) {
+      m[bgKey] = hex
+      try {
+        var input = bgPicker && bgPicker.row && bgPicker.row.querySelector('input[type="color"]')
+        if (input) input.value = hex
+      } catch (err) {}
+      changed()
+    }
+    var curMode = m[bgRgbKey] ? String(m[bgRgbKey]) : (m[bgKey] ? 'solid' : 'none')
+    var bgPicker = qColorSelectBuild(curMode, function (v) {
+      if (v === 'none') { m[bgRgbKey] = ''; m[bgKey] = '' }
+      else if (v === 'solid') { m[bgRgbKey] = ''; if (!m[bgKey]) m[bgKey] = fallbackBg }
+      else { m[bgRgbKey] = v; m[bgKey] = '' }
+      bgPicker.sync(v === 'none' ? 'none' : v, m[bgKey] || fallbackBg, function (hex) { setBgHex(hex) })
+      changed()
+    }, { label: '底色', defaultHex: fallbackBg, defaultText: '默认', allowNone: true })
+    bgPicker.sync(curMode, m[bgKey] || fallbackBg, function (hex) { setBgHex(hex) })
+    return bgPicker
+  }
   // —— 展示中的时间模块：每秒只做必要的原地更新 ——
   // 跨分钟时改文字；跨过 09:00 / 12:00 / 14:00 / 18:00 或日期变化时
   // 改对应行的颜色。不会重排整泡，不影响跑马灯/随机语句等原有动画。
@@ -9494,50 +9575,133 @@ function bubbleDefaultModules(kind) {
     if (active === 'makeup' && m.autoMakeupColor === false) return ''
     return active
   }
-  // active: 'idle' → 空闲色（默认 #009999）；'makeup' → 调班色（默认 #0000ff）；'' → 模块普通文字色。
-  // 三种状态都支持纯色或与峰谷模块相同的跑马灯渐变类。
-  function bubbleClockSetAccent(entry, active) {
+  // 动态模块的统一绘制：文字颜色/文字跑马灯在 tx（内层 span），纯色底色/底色
+  // 跑马灯在 row。状态切换时把三套属性一起清掉重画，避免残留上一状态的颜色。
+  function bubbleDayApplyPaint(entry, paint) {
     try {
-      var m = entry.mod
+      paint = paint || {}
       var row = entry.row
-      // tx 是承载文字的元素：无底色时它就是 row；有底色时是内层 span。
-      // blockOf() 原本把跑马灯加在同一个元素上，这里先清掉再按当前状态重画。
-      var tx = entry.tx
+      var tx = entry.tx || row
       bubblePeakRowClearClass(tx, 'dshwv-rgb')
       tx.style.animationDuration = ''
       row.style.color = ''
-      var rgb = ''
-      var color = ''
-      if (active === 'idle') {
-        rgb = m.idleRgb ? String(m.idleRgb) : ''
-        if (!rgb) color = m.idleColor ? String(m.idleColor) : BUBBLE_CLOCK_IDLE_COLOR
-      } else if (active === 'makeup') {
-        rgb = m.makeupRgb ? String(m.makeupRgb) : ''
-        if (!rgb) color = m.makeupColor ? String(m.makeupColor) : BUBBLE_CLOCK_MAKEUP_COLOR
-      } else {
-        rgb = m.rgb ? String(m.rgb) : ''
-        if (!rgb) color = m.color ? String(m.color) : ''
-      }
-      if (rgb) {
-        var scheme = rgb === 'true' ? 'macaron' : rgb
+      var trgb = String(paint.textRgb || '')
+      if (trgb === 'true') trgb = 'macaron'
+      if (trgb) {
         tx.classList.add('dshwv-rgb')
-        if (bubbleRgbSchemeOk(scheme)) tx.classList.add('dshwv-rgb-' + scheme)
+        if (bubbleRgbSchemeOk(trgb) || trgb === 'macaron') tx.classList.add('dshwv-rgb-' + trgb)
         tx.style.animationDuration = bubbleMarqueeDur()
-      } else if (color) {
-        row.style.color = color
+      } else if (paint.textColor) {
+        row.style.color = String(paint.textColor)
+      }
+      bubblePeakRowClearClass(row, 'dshwv-bgrgb')
+      row.style.background = ''
+      row.style.animationDuration = ''
+      var brgb = String(paint.bgRgb || '')
+      if (brgb === 'true') brgb = 'macaron'
+      if (brgb) {
+        row.classList.add('dshwv-bgrgb')
+        if (bubbleRgbSchemeOk(brgb) || brgb === 'macaron') row.classList.add('dshwv-bgrgb-' + brgb)
+        row.style.animationDuration = bubbleMarqueeDur()
+        row.style.padding = '1px 6px'
+        row.style.borderRadius = '7px'
+        row.style.textShadow = 'none'
+      } else if (paint.bgColor) {
+        row.style.background = String(paint.bgColor)
+        row.style.padding = '1px 6px'
+        row.style.borderRadius = '7px'
+        row.style.textShadow = 'none'
+      } else {
+        row.style.padding = ''
+        row.style.borderRadius = ''
+        row.style.textShadow = ''
       }
     } catch (err) {}
   }
+  // active: 'idle' → 空闲色（默认 #009999）；'makeup' → 调班色（默认 #990099）；
+  // '' → 模块普通文字色。每种状态都可单独配文字色和底色（默认无底色）。
+  function bubbleClockPaintOf(m, active) {
+    var rgb = ''
+    var color = ''
+    var bgRgb = ''
+    var bg = ''
+    if (active === 'idle') {
+      rgb = m.idleRgb ? String(m.idleRgb) : ''
+      if (!rgb) color = m.idleColor ? String(m.idleColor) : BUBBLE_CLOCK_IDLE_COLOR
+      bgRgb = m.idleBgRgb ? String(m.idleBgRgb) : ''
+      if (!bgRgb) bg = m.idleBg ? String(m.idleBg) : ''
+    } else if (active === 'makeup') {
+      rgb = m.makeupRgb ? String(m.makeupRgb) : ''
+      if (!rgb) color = m.makeupColor ? String(m.makeupColor) : BUBBLE_CLOCK_MAKEUP_COLOR
+      bgRgb = m.makeupBgRgb ? String(m.makeupBgRgb) : ''
+      if (!bgRgb) bg = m.makeupBg ? String(m.makeupBg) : ''
+    } else {
+      rgb = m.rgb ? String(m.rgb) : ''
+      if (!rgb) color = m.color ? String(m.color) : ''
+      bgRgb = m.bgRgb ? String(m.bgRgb) : ''
+      if (!bgRgb) bg = m.bg ? String(m.bg) : ''
+    }
+    return { textRgb: rgb, textColor: color, bgRgb: bgRgb, bgColor: bg }
+  }
+  function bubbleClockSetAccent(entry, active) {
+    bubbleDayApplyPaint(entry, bubbleClockPaintOf(entry.mod, active))
+  }
+  // ===== 调班调休（workrest）=====
+  function bubbleWorkrestNewModule() {
+    var m = {
+      type: 'workrest', tpl: '{status}', workrestStyle: 'default', size: 4,
+      fontFamily: BUBBLE_DEFAULT_FONT_FAMILY, fontVariant: BUBBLE_DEFAULT_FONT_VARIANT,
+      bold: false, italic: false,
+    }
+    for (var i = 0; i < BUBBLE_WORKREST_STATES.length; i++) {
+      var s = BUBBLE_WORKREST_STATES[i]
+      m[s.colorKey] = s.defaultHex
+      m[s.rgbKey] = ''
+      m[s.bgKey] = ''
+      m[s.bgRgbKey] = ''
+    }
+    return m
+  }
+  function bubbleWorkrestView(m, snap) {
+    var spec = bubbleWorkrestStateByKey(snap && snap.dayKind)
+    var compact = bubbleWorkrestStyleOf(m) === 'compact'
+    var word = compact ? spec.short : spec.label
+    var tpl = m && m.tpl ? String(m.tpl) : '{status}'
+    // 唯一占位符 {status}：默认样式换为 周中/周末/节假/调休/调班，简洁换为 班/休。
+    var text = tpl.split('{status}').join(word)
+    return { spec: spec, compact: compact, word: word, text: text, key: spec.key }
+  }
+  function bubbleWorkrestRowText(m, snap) {
+    return bubbleWorkrestView(m, snap || bubbleClockCurrentSnapshot(Date.now())).text
+  }
+  function bubbleWorkrestPaint(m, snap) {
+    var s = bubbleWorkrestStateByKey(snap && snap.dayKind)
+    var rgb = m[s.rgbKey] ? String(m[s.rgbKey]) : ''
+    var bgRgb = m[s.bgRgbKey] ? String(m[s.bgRgbKey]) : ''
+    return {
+      textRgb: rgb,
+      textColor: rgb ? '' : (m[s.colorKey] ? String(m[s.colorKey]) : s.defaultHex),
+      bgRgb: bgRgb,
+      bgColor: bgRgb ? '' : (m[s.bgKey] ? String(m[s.bgKey]) : ''),
+    }
+  }
   function bubbleClockRegister(blk) {
     try {
-      if (!blk || !bubbleIsClockMod(blk.mod)) return
-      var entry = { row: blk.el, tx: blk.tx, mod: blk.mod, accent: '' }
+      if (!blk || (!bubbleIsClockMod(blk.mod) && !bubbleIsWorkrestMod(blk.mod))) return
+      var isWorkrest = bubbleIsWorkrestMod(blk.mod)
+      var entry = { row: blk.el, tx: blk.tx, mod: blk.mod, accent: '', kind: isWorkrest ? 'workrest' : 'clock' }
       bubbleClockRows.push(entry)
       if (!bubbleClockTicker) bubbleClockTicker = setInterval(bubbleClockTick, 1000)
-      var snap = bubbleClockSnapshot(Date.now(), bubbleClockHolidayList(), bubbleClockMakeupList())
-      entry.accent = bubbleClockActiveAccent(entry.mod, snap)
-      // 即使是普通态也重画一次，确保状态色关闭/恢复后能回到模块自己的 color / rgb。
-      bubbleClockSetAccent(entry, entry.accent)
+      var snap = bubbleClockCurrentSnapshot(Date.now())
+      if (isWorkrest) {
+        var view = bubbleWorkrestView(entry.mod, snap)
+        entry.daySig = view.key + '|' + (view.compact ? '1' : '0')
+        bubbleDayApplyPaint(entry, bubbleWorkrestPaint(entry.mod, snap))
+      } else {
+        entry.accent = bubbleClockActiveAccent(entry.mod, snap)
+        // 即使是普通态也重画一次，确保状态色关闭/恢复后能回到模块自己的 color / rgb / 底色。
+        bubbleClockSetAccent(entry, entry.accent)
+      }
     } catch (err) {}
   }
   function bubbleClockTick() {
@@ -9548,10 +9712,20 @@ function bubbleDefaultModules(kind) {
         return
       }
       var ms = Date.now()
-      var snap = bubbleClockSnapshot(ms, bubbleClockHolidayList(), bubbleClockMakeupList())
+      var snap = bubbleClockCurrentSnapshot(ms)
       for (var i = 0; i < bubbleClockRows.length; i++) {
         var x = bubbleClockRows[i]
         try {
+          if (x.kind === 'workrest') {
+            var view = bubbleWorkrestView(x.mod, snap)
+            if (x.tx.textContent !== view.text) x.tx.textContent = view.text
+            var sig = view.key + '|' + (view.compact ? '1' : '0')
+            if (sig !== x.daySig) {
+              x.daySig = sig
+              bubbleDayApplyPaint(x, bubbleWorkrestPaint(x.mod, snap))
+            }
+            continue
+          }
           var txt = bubbleClockTextFromSnapshot(x.mod, snap)
           if (x.tx.textContent !== txt) x.tx.textContent = txt
           var active = bubbleClockActiveAccent(x.mod, snap)
@@ -9567,6 +9741,7 @@ function bubbleDefaultModules(kind) {
 function bubbleModuleSummary(m) {
   m = m || {}
   if (bubbleIsClockMod(m)) return BUBBLE_CLOCK_META[m.type].label
+  if (bubbleIsWorkrestMod(m)) return '调班调休'
   if (m.type === 'balance') return bubbleIsModelMod(m) ? ('余额·' + ((apiModelBalanceInfo(m.modelId) || {}).name || m.modelId)) : '总余额(充值金额+赠金)'
   // v782：赠金 / 充值余额（均为内置数值模块，无 modelId）；v787 按用户要求改显示文案
   if (m.type === 'bonus') return '赠金'
@@ -9586,6 +9761,7 @@ function bubbleModuleSummary(m) {
 function bubbleModuleListLabel(m) {
   m = m || {}
   if (bubbleIsClockMod(m)) return BUBBLE_CLOCK_META[m.type].label
+  if (bubbleIsWorkrestMod(m)) return '调班调休'
   if (m.type === 'text') return '文本: ' + (String(m.text || '').slice(0, 24) || '(空)')
   if (m.type === 'link') return '超链接: ' + (String(m.text || '').slice(0, 24) || '打开链接')
   if (m.type === 'random') return m.name || '随机语句' // 只显示模块名,不展示内部句子
@@ -10615,7 +10791,7 @@ function openQuickTextEditor(m, anchorBtn) {
     box.appendChild(rUrl)
   }
   // 第一行:字体 + 字号
-  box.appendChild(bubbleFontEditRow(function () { return m.fontFamily || '' }, function (v) { m.fontFamily = v || ''; changed() }))
+  box.appendChild(bubbleFontEditRowForModule(m, changed))
   var r1 = qRow()
   r1.appendChild(qLabel('字号'))
   var sz = document.createElement('input')
@@ -10761,6 +10937,13 @@ function openQuickModuleEditor(m, anchorBtn) {
       clockHintInput.title = '可用占位符: ' + clockHint.tokenHelp.map(function (item) { return '{' + item[0] + '} ' + item[1] }).join('；')
     }
   }
+  if (bubbleIsWorkrestMod(m)) {
+    var wrHintInput = box.querySelector('.dshwv-qedit-content')
+    if (wrHintInput) {
+      wrHintInput.placeholder = '例: {status}'
+      wrHintInput.title = '可用占位符: {status} — 默认显示 周中/周末/节假/调休/调班；简洁显示 班/休'
+    }
+  }
   // 时间模块的特殊样式：每项 = 勾选框 + 与峰谷模块同款的颜色选择器。
   // 公历日期有「空闲色」和「调班色」两组；北京时间、星期各有一组空闲色。
   if (bubbleIsClockMod(m) && bubbleClockCanAccent(m.type)) {
@@ -10770,7 +10953,12 @@ function openQuickModuleEditor(m, anchorBtn) {
       var clockAccentRow = qRow()
       bubbleClockCreateAutoColorRow(clockAccentRow, clockSpec.label, m, changed, clockSpec.enableKey)
       box.appendChild(clockAccentRow)
-      box.appendChild(bubbleClockBuildColorPicker(clockSpec, m, changed).row)
+      var clockAccentGrp = document.createElement('div')
+      clockAccentGrp.className = 'dshwv-peakrow'
+      clockAccentGrp.appendChild(bubbleClockBuildColorPicker(clockSpec, m, changed).row)
+      var clockAccentBg = bubbleClockBuildBackgroundPicker(clockSpec, m, changed)
+      if (clockAccentBg) clockAccentGrp.appendChild(clockAccentBg.row)
+      box.appendChild(clockAccentGrp)
     }
   }
   // v769：对话名模块的「保留长度」（与整窗编辑器共用同一份实现；这里改了会实时刷新预览）
@@ -10794,7 +10982,40 @@ function openQuickModuleEditor(m, anchorBtn) {
     dshwCustSel(wsel)
     wsel.addEventListener('change', function () { m.planWin = wsel.value || 'all'; changed() })
   }
-  if (m.type === 'peak' || m.type === 'nextpeak') {
+  if (bubbleIsWorkrestMod(m)) {
+    // 调班调休：显示样式（默认五态 / 简洁班休）与五种日期类型各自的颜色+底色。
+    var wrStyleRow = qRow()
+    wrStyleRow.appendChild(qLabel('显示样式'))
+    var wrStyleSel = document.createElement('select')
+    var wrStyleOpts = [['default', '默认'], ['compact', '简洁']]
+    for (var wso = 0; wso < wrStyleOpts.length; wso++) {
+      var wsoEl = document.createElement('option')
+      wsoEl.value = wrStyleOpts[wso][0]
+      wsoEl.textContent = wrStyleOpts[wso][1]
+      wrStyleSel.appendChild(wsoEl)
+    }
+    wrStyleSel.value = bubbleWorkrestStyleOf(m)
+    wrStyleSel.style.flex = '1'
+    wrStyleSel.style.minWidth = '0'
+    wrStyleRow.appendChild(wrStyleSel)
+    box.appendChild(wrStyleRow)
+    dshwCustSel(wrStyleSel)
+    wrStyleSel.addEventListener('change', function () { m.workrestStyle = wrStyleSel.value === 'compact' ? 'compact' : 'default'; changed() })
+    for (var wsi = 0; wsi < BUBBLE_WORKREST_STATES.length; wsi++) {
+      var wrSpec = BUBBLE_WORKREST_STATES[wsi]
+      var wrGrp = document.createElement('div')
+      wrGrp.className = 'dshwv-peakrow'
+      var wrColorPicker = bubbleClockBuildColorPicker(wrSpec, m, changed)
+      wrGrp.appendChild(wrColorPicker.row)
+      var wrBgPicker = bubbleClockBuildBackgroundPicker(wrSpec, m, changed)
+      if (wrBgPicker) wrGrp.appendChild(wrBgPicker.row)
+      box.appendChild(wrGrp)
+    }
+    // 调班调休只使用上方的五种状态色：不再显示通用颜色/底色，避免两套颜色混淆。
+    box.appendChild(bubbleFontEditRowForModule(m, changed))
+    sizeRow()
+    glyphRow()
+  } else if (m.type === 'peak' || m.type === 'nextpeak') {
     // 显示样式(与编辑窗口一致)
     var srow = qRow()
     srow.appendChild(qLabel('显示样式'))
@@ -10814,11 +11035,11 @@ function openQuickModuleEditor(m, anchorBtn) {
     sel.addEventListener('change', function () { m.peakStyle = sel.value || 'default'; changed() })
     // 高峰/空闲 状态行(颜色+底色,与编辑窗口一致)
     var sts = [
-      { label: '高峰色', colorKey: 'peakColor', rgbKey: 'peakRgb', defaultHex: '#e0433f', defaultText: '默认红', bgKey: 'peakBg', bgRgbKey: 'peakBgRgb', bgHex: '#fbe7e6' },
-      { label: '空闲色', colorKey: 'offColor', rgbKey: 'offRgb', defaultHex: '#2fa24c', defaultText: '默认绿', bgKey: 'offBg', bgRgbKey: 'offBgRgb', bgHex: '#e4f3e7' },
+      { label: '高峰色', colorKey: 'peakColor', rgbKey: 'peakRgb', defaultHex: '#990000', defaultText: '默认红', bgKey: 'peakBg', bgRgbKey: 'peakBgRgb', bgHex: '#fbe7e6' },
+      { label: '空闲色', colorKey: 'offColor', rgbKey: 'offRgb', defaultHex: '#009999', defaultText: '默认青', bgKey: 'offBg', bgRgbKey: 'offBgRgb', bgHex: '#d9f2f2' },
     ]
-    if (!m.peakColor) m.peakColor = '#e0433f'
-    if (!m.offColor) m.offColor = '#2fa24c'
+    if (!m.peakColor) m.peakColor = '#990000'
+    if (!m.offColor) m.offColor = '#009999'
     for (var psi2 = 0; psi2 < sts.length; psi2++) {
       (function (st) {
         var grp = document.createElement('div')
@@ -10847,12 +11068,12 @@ function openQuickModuleEditor(m, anchorBtn) {
       })(sts[psi2])
     }
     // 与编辑窗口一致的通用样式:字体 → 字号 → 字形
-    box.appendChild(bubbleFontEditRow(function () { return m.fontFamily || '' }, function (v) { m.fontFamily = v || ''; changed() }))
+    box.appendChild(bubbleFontEditRowForModule(m, changed))
     sizeRow()
     glyphRow()
   } else {
     // balance / today:内容 → 字体 → 字号 → 字形 → 颜色+底色(同一行各占一半)
-    box.appendChild(bubbleFontEditRow(function () { return m.fontFamily || '' }, function (v) { m.fontFamily = v || ''; changed() }))
+    box.appendChild(bubbleFontEditRowForModule(m, changed))
     sizeRow()
     glyphRow()
     var grp2 = document.createElement('div')
@@ -10907,7 +11128,12 @@ function openQuickSentenceEditor(line, mod, rowTx, anchorBtn) {
   r0.appendChild(tx)
   box.appendChild(r0)
   // 字体 + 字号
-  box.appendChild(bubbleFontEditRow(function () { return lv('fontFamily', 'fontFamily', '') || '' }, function (v) { line.fontFamily = v || '' }))
+  box.appendChild(bubbleFontEditRow(
+    function () { return lv('fontFamily', 'fontFamily', '') || '' },
+    function (v) { line.fontFamily = v || '' },
+    function () { return lv('fontVariant', 'fontVariant', '') || '' },
+    function (v) { line.fontVariant = v || ''; if (v) { line.bold = false; line.italic = false } }
+  ))
   var r1 = qRow()
   r1.appendChild(qLabel('字号'))
   var sz = document.createElement('input')
@@ -10963,8 +11189,9 @@ function renderBubblePal() {
     { key: 'bonus', label: '赠金', pin: true, cb: function () { bubbleModuleAdd({ type: 'bonus', size: 11, tpl: '{bonus_ds}' }) } },
     { key: 'recharge', label: '充值余额', pin: true, cb: function () { bubbleModuleAdd({ type: 'recharge', size: 11, tpl: '{recharge_ds}' }) } },
     { key: 'today', label: '今日已用', pin: true, cb: function () { bubbleModuleAdd({ type: 'today', size: 1, tpl: '今日已用 {expense_ds}' }) } },
-    { key: 'peak', label: '峰谷时段', pin: true, cb: function () { bubbleModuleAdd({ type: 'peak', size: 4, peakColor: '#e0433f', offColor: '#2fa24c', tpl: '{status}' }) } },
-    { key: 'nextpeak', label: '时段倒计时', pin: true, cb: function () { bubbleModuleAdd({ type: 'peak', size: 6, bold: true, peakStyle: 'count', peakColor: '#e0433f', offColor: '#2fa24c', tpl: '{countdown}' }) } },
+    { key: 'peak', label: '峰谷时段', pin: true, cb: function () { bubbleModuleAdd({ type: 'peak', size: 4, peakColor: '#990000', offColor: '#009999', tpl: '{status}' }) } },
+    { key: 'nextpeak', label: '时段倒计时', pin: true, cb: function () { bubbleModuleAdd({ type: 'peak', size: 6, bold: true, peakStyle: 'count', peakColor: '#990000', offColor: '#009999', tpl: '{countdown}' }) } },
+    { key: 'workrest', label: '调班调休', pin: true, cb: function () { bubbleModuleAdd(bubbleWorkrestNewModule()) } },
     // 五个本地时间模块：纯前端计算，无网络也能用；颜色/字号/字体沿用逐模块样式。
     { key: 'clockDate', label: '公历日期', pin: true, cb: function () { bubbleModuleAdd(bubbleClockNewModule('clockDate')) } },
     { key: 'clockGanzhi', label: '干支记日', pin: true, cb: function () { bubbleModuleAdd(bubbleClockNewModule('clockGanzhi')) } },
@@ -11154,6 +11381,16 @@ function bubbleModuleAdd(m) {
     if (m && bubbleIsImgMod(m) && bubbleItemHasImage()) { bubbleWarnOneImage(); return }
     // F2:新模块默认另起一行 → 行数已达上限(6)时不再追加
     if (bubbleRowsOf(it.modules).length >= BUBBLE_PV_ROW_MAX) { bubblePvWarn('泡泡最多 ' + BUBBLE_PV_ROW_MAX + ' 行,无法再加新行'); return }
+    // 所有新加入的文字类模块统一默认：微软雅黑 Regular。已有配置里显式保存的
+    // 字体/样式不迁移、不覆盖；只有新模块缺少样式字段时补上默认 Regular。
+    if (m && typeof m === 'object' && !bubbleIsImgMod(m)) {
+      if (!m.fontFamily) m.fontFamily = BUBBLE_DEFAULT_FONT_FAMILY
+      if (m.fontVariant === undefined) {
+        m.fontVariant = BUBBLE_DEFAULT_FONT_VARIANT
+        m.bold = false
+        m.italic = false
+      }
+    }
     it.modules.push(m)
     renderBubblePv()
   } catch (err) {}
@@ -11192,7 +11429,7 @@ function bubbleModuleEdit(m, anchorBtn) {
     if (m && (m.type === 'text' || m.type === 'link')) { openQuickTextEditor(m, anchorBtn); return }
     // v769：对话名也走悬浮编辑（像文本那样边改边看效果），不再开整窗编辑器
     // v782：赠金 / 充值余额同样是内置数值模块 ⇒ 也走悬浮编辑（内容锁定，只调字号/颜色/模板）
-    if (m && (bubbleIsClockMod(m) || m.type === 'balance' || m.type === 'bonus' || m.type === 'recharge' || m.type === 'today' || m.type === 'peak' || m.type === 'nextpeak' || m.type === 'session')) { openQuickModuleEditor(m, anchorBtn); return }
+    if (m && (bubbleIsClockMod(m) || bubbleIsWorkrestMod(m) || m.type === 'balance' || m.type === 'bonus' || m.type === 'recharge' || m.type === 'today' || m.type === 'peak' || m.type === 'nextpeak' || m.type === 'session')) { openQuickModuleEditor(m, anchorBtn); return }
     openModuleEditor(m, function (saved) { if (saved) renderBubblePv() })
   } catch (err) {}
 }
@@ -11296,8 +11533,9 @@ function bubblePaletteModule(key) {
   if (key === 'bonus') return { type: 'bonus', size: 11, tpl: '{bonus_ds}' }
   if (key === 'recharge') return { type: 'recharge', size: 11, tpl: '{recharge_ds}' }
   if (key === 'today') return { type: 'today', size: 1, tpl: '今日已用 {expense_ds}' }
-  if (key === 'peak') return { type: 'peak', size: 4, peakColor: '#e0433f', offColor: '#2fa24c', tpl: '{status}' }
-  if (key === 'nextpeak') return { type: 'peak', size: 6, bold: true, peakStyle: 'count', peakColor: '#e0433f', offColor: '#2fa24c', tpl: '{countdown}' }
+  if (key === 'peak') return { type: 'peak', size: 4, peakColor: '#990000', offColor: '#009999', tpl: '{status}' }
+  if (key === 'nextpeak') return { type: 'peak', size: 6, bold: true, peakStyle: 'count', peakColor: '#990000', offColor: '#009999', tpl: '{countdown}' }
+  if (key === 'workrest') return bubbleWorkrestNewModule()
   if (key === 'session') return { type: 'session', size: 4, bold: true, tpl: '{session}', len: WAIT_SESSION_MAX }
   if (key === 'link') return { type: 'link', text: '打开链接', url: '', size: 6, color: '#2f4488' }
   if (key === 'randimg') return { type: 'randimg', imgs: [], imgScale: 1 }
@@ -12694,36 +12932,162 @@ function dshwDropOpen(menuEl, anchorEl) {
     menuEl.style.zIndex = String(Math.max(26010, Math.round(vTop) + 10))
   } catch (err) {}
 }
+// ===== 字体（家族 + 实际字重/样式）=====
+// 所有模块默认家族：微软雅黑；新加入的模块使用其 Regular 样式。
+var BUBBLE_DEFAULT_FONT_FAMILY = '"Microsoft YaHei",sans-serif'
+var BUBBLE_DEFAULT_FONT_VARIANT = 'Regular'
+// 静态候选项（第三项是检测系统字体时用于匹配的主家族名）。
+var BUBBLE_FONT_OPTIONS = [
+  ['"Microsoft YaHei",sans-serif', '微软雅黑', 'Microsoft YaHei'],
+  ['"PingFang SC","Microsoft YaHei",sans-serif', '苹方/雅黑', 'PingFang SC'],
+  ['DengXian,"Microsoft YaHei",sans-serif', '等线', 'DengXian'],
+  ['SimSun,serif', '宋体', 'SimSun'],
+  ['SimHei,sans-serif', '黑体', 'SimHei'],
+  ['KaiTi,serif', '楷体', 'KaiTi'],
+  ['FangSong,serif', '仿宋', 'FangSong'],
+  ['STKaiti,KaiTi,serif', '华文楷体', 'STKaiti'],
+  ['"Noto Sans SC",sans-serif', 'Noto Sans SC', 'Noto Sans SC'],
+  ['"Source Han Sans SC",sans-serif', '思源黑体', 'Source Han Sans SC'],
+  ['"Segoe UI",sans-serif', 'Segoe UI', 'Segoe UI'],
+  ['Arial,Helvetica,sans-serif', 'Arial', 'Arial'],
+  ['Helvetica,Arial,sans-serif', 'Helvetica', 'Helvetica'],
+  ['Verdana,sans-serif', 'Verdana', 'Verdana'],
+  ['Tahoma,sans-serif', 'Tahoma', 'Tahoma'],
+  ['"Trebuchet MS",sans-serif', 'Trebuchet MS', 'Trebuchet MS'],
+  ['"Times New Roman",serif', 'Times New Roman', 'Times New Roman'],
+  ['Georgia,serif', 'Georgia', 'Georgia'],
+  ['"Courier New",monospace', 'Courier New', 'Courier New'],
+  ['Consolas,monospace', 'Consolas', 'Consolas'],
+  ['Impact,fantasy', 'Impact', 'Impact'],
+  ['"Comic Sans MS",cursive', 'Comic Sans MS', 'Comic Sans MS'],
+]
+// 在系统字体权限尚未授予/环境不支持 Font Access 时，保证默认字体仍可选择
+// 微软雅黑的实际样式。检测成功后以 queryLocalFonts() 返回的实际样式为准。
+var BUBBLE_FONT_FALLBACK_STYLES = {
+  'microsoft yahei': [
+    { name: 'Regular', weight: 400, italic: false },
+    { name: 'Light', weight: 300, italic: false },
+    { name: 'Bold', weight: 700, italic: false },
+  ],
+}
+function bubbleFontFamilyKey(value) {
+  var first = String(value || '').split(',')[0].trim().replace(/^["']+|["']+$/g, '')
+  return first.toLowerCase()
+}
+function bubbleFontStaticOption(v) {
+  var key = bubbleFontFamilyKey(v)
+  for (var i = 0; i < BUBBLE_FONT_OPTIONS.length; i++) {
+    if (bubbleFontFamilyKey(BUBBLE_FONT_OPTIONS[i][0]) === key) return BUBBLE_FONT_OPTIONS[i]
+  }
+  return null
+}
+function bubbleFontVariantInfo(styleName) {
+  var raw = String(styleName == null ? '' : styleName).trim()
+  var s = raw.toLowerCase().replace(/[_]+/g, ' ').replace(/\s+/g, ' ')
+  var italic = /italic|oblique|斜体/.test(s)
+  var weight = 400
+  if (/extra\s*light|ultra\s*light|超细|极细|特细/.test(s)) weight = 200
+  else if (/semi\s*light|demi\s*light/.test(s)) weight = 300
+  else if (/thin|hairline|纤细/.test(s)) weight = 100
+  else if (/light|细体/.test(s)) weight = 300
+  else if (/extra\s*bold|ultra\s*bold|特粗|超粗/.test(s)) weight = 800
+  else if (/extra\s*black|ultra\s*black|black|heavy|极粗/.test(s)) weight = 900
+  else if (/semi\s*bold|demi\s*bold|半粗/.test(s)) weight = 600
+  else if (/bold|粗体/.test(s)) weight = 700
+  else if (/medium|中等|中黑/.test(s)) weight = 500
+  else if (/regular|normal|book|roman|standard|常规|正常/.test(s)) weight = 400
+  else {
+    var numeric = /(?:^|\D)([1-9]00)(?:\D|$)/.exec(s)
+    if (numeric) weight = Number(numeric[1])
+  }
+  return { name: raw || 'Regular', weight: weight, italic: italic }
+}
+function bubbleFontVariantsFor(familyValue) {
+  var key = bubbleFontFamilyKey(familyValue || BUBBLE_DEFAULT_FONT_FAMILY)
+  var detected = bubbleSysFontByFamily[key]
+  if (detected && detected.length) return detected
+  return BUBBLE_FONT_FALLBACK_STYLES[key] || []
+}
+// 统一渲染入口：family 未设时使用微软雅黑；显式选定样式时以该样式(字重/斜体)为准，
+// 未显式选样式时兼容旧配置的 bold/italic 复选框。余额模块原有的 800 起始字重也保留。
+function bubbleFontCssOf(family, variant, bold, italic, baseWeight) {
+  var fam = String(family || BUBBLE_DEFAULT_FONT_FAMILY)
+  var raw = String(variant == null ? '' : variant).trim()
+  var explicit = !!raw && raw !== '无'
+  var weight = Number(baseWeight) || 400
+  var slant = false
+  if (explicit) {
+    var info = bubbleFontVariantInfo(raw)
+    weight = info.weight
+    slant = info.italic
+  } else {
+    if (bold) weight = Math.max(weight, weight >= 800 ? 900 : 700)
+    if (italic) slant = true
+  }
+  return { family: fam, weight: weight, italic: slant, fontStyle: slant ? 'italic' : 'normal' }
+}
 // 尽力读取系统字体列表(依赖浏览器 Font Access 能力与用户授权;不可用时仅内置清单)
 var bubbleSysFontList = []
+var bubbleSysFontByFamily = {}
 var bubbleSysFontTried = false
+var bubbleSysFontLoading = false
+var bubbleSysFontWaiters = []
+function bubbleFlushFontWaiters() {
+  var waiters = bubbleSysFontWaiters.slice()
+  bubbleSysFontWaiters = []
+  for (var i = 0; i < waiters.length; i++) {
+    try { waiters[i]() } catch (err) {}
+  }
+}
 function refreshSystemFonts(onDone) {
-  if (bubbleSysFontTried) { if (onDone) onDone(); return }
+  if (typeof onDone === 'function') bubbleSysFontWaiters.push(onDone)
+  if (bubbleSysFontLoading) return
+  if (bubbleSysFontTried) { bubbleFlushFontWaiters(); return }
   bubbleSysFontTried = true
-  if (!window.queryLocalFonts) { if (onDone) onDone(); return }
+  if (!window.queryLocalFonts) { bubbleFlushFontWaiters(); return }
+  bubbleSysFontLoading = true
   try {
     window.queryLocalFonts().then(function (list) {
       try {
-        var seen = {}
-        var out = []
+        var groups = {}
+        var extras = []
         if (list && list.length) {
           for (var i = 0; i < list.length; i++) {
             var fam = String((list[i] && list[i].family) || '')
-            var lab = String((list[i] && (list[i].fullName || list[i].family)) || fam)
             if (!fam) continue
             if (fam.indexOf('"') >= 0 || fam.indexOf(',') >= 0) continue
             var key = fam.toLowerCase()
-            if (seen[key]) continue
-            seen[key] = true
-            out.push({ v: '"' + fam + '"', l: lab })
+            var styleName = String((list[i] && list[i].style) || 'Regular').trim() || 'Regular'
+            var group = groups[key]
+            if (!group) { group = { family: fam, styles: {} }; groups[key] = group }
+            if (!group.styles[styleName.toLowerCase()]) group.styles[styleName.toLowerCase()] = bubbleFontVariantInfo(styleName)
           }
-          out.sort(function (a, b) { return a.l < b.l ? -1 : a.l > b.l ? 1 : 0 })
         }
-        bubbleSysFontList = out
+        var byFamily = {}
+        for (var k in groups) {
+          if (!Object.prototype.hasOwnProperty.call(groups, k)) continue
+          var styles = []
+          for (var sk in groups[k].styles) {
+            if (!Object.prototype.hasOwnProperty.call(groups[k].styles, sk)) continue
+            var info = groups[k].styles[sk]
+            styles.push({ name: info.name, weight: info.weight, italic: info.italic })
+          }
+          styles.sort(function (a, b) {
+            return a.weight - b.weight || Number(a.italic) - Number(b.italic) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
+          })
+          byFamily[k] = styles
+          if (!bubbleFontStaticOption(groups[k].family)) {
+            extras.push({ v: '"' + groups[k].family + '",sans-serif', l: groups[k].family })
+          }
+        }
+        extras.sort(function (a, b) { return a.l < b.l ? -1 : a.l > b.l ? 1 : 0 })
+        bubbleSysFontByFamily = byFamily
+        bubbleSysFontList = extras
       } catch (err) {}
-      if (onDone) onDone()
-    }).catch(function () { if (onDone) onDone() })
-  } catch (err) { if (onDone) onDone() }
+      bubbleSysFontLoading = false
+      bubbleFlushFontWaiters()
+    }).catch(function () { bubbleSysFontLoading = false; bubbleFlushFontWaiters() })
+  } catch (err) { bubbleSysFontLoading = false; bubbleFlushFontWaiters() }
 }
 function bubbleRgbSelect(current, cb) {
   var wrap = document.createElement('div')
@@ -12805,7 +13169,7 @@ function bubbleRgbSelect(current, cb) {
   }
   return wrap
 }
-function bubbleFontEditRow(getVal, setVal) {
+function bubbleFontEditRowLegacyUnused(getVal, setVal) {
   // 字体选择:系统字体下拉(仅可选项,去掉自定义字体名),列表限高滚动
   var FONT_OPTIONS = [
     ['', '默认字体'],
@@ -12921,8 +13285,216 @@ function bubbleFontEditRow(getVal, setVal) {
   fill()
   return row
 }
+// 新的字体/样式双下拉。getStyle/setStyle 可选；未提供时仍显示可用样式，
+// 样式选择只读展示但不会写入。所有历史调用点都已传入第四个参数。
+function bubbleFontEditRow(getVal, setVal, getStyle, setStyle) {
+  var row = document.createElement('div')
+  row.className = 'dshwv-audiorow dshwv-fontrow'
+  var fl = document.createElement('span')
+  fl.textContent = '字体'
+  row.appendChild(fl)
+  var box = document.createElement('div')
+  box.className = 'dshwv-rgbwrap dshwv-fontwrap'
+  var head = document.createElement('button')
+  head.type = 'button'
+  head.className = 'dshwv-rgbhead'
+  head.title = '选择系统字体'
+  box.appendChild(head)
+  var menu = document.createElement('div')
+  menu.className = 'dshwv-rgbmenu dshwv-fontmenu'
+  box.appendChild(menu)
+  row.appendChild(box)
+  var sl = document.createElement('span')
+  sl.textContent = '样式'
+  row.appendChild(sl)
+  var styleBox = document.createElement('div')
+  styleBox.className = 'dshwv-rgbwrap dshwv-fontstylewrap'
+  var styleHead = document.createElement('button')
+  styleHead.type = 'button'
+  styleHead.className = 'dshwv-rgbhead'
+  styleHead.title = '选择该字体的字重/样式'
+  styleBox.appendChild(styleHead)
+  var styleMenu = document.createElement('div')
+  styleMenu.className = 'dshwv-rgbmenu dshwv-fontstylemenu'
+  styleBox.appendChild(styleMenu)
+  row.appendChild(styleBox)
+
+  function rawFamily() { return getVal ? String(getVal() || '') : '' }
+  function currentVal() { return rawFamily() || BUBBLE_DEFAULT_FONT_FAMILY }
+  function rawVariant() { return getStyle ? String(getStyle() || '') : '' }
+  function labelOf(v) {
+    var fixed = bubbleFontStaticOption(v)
+    if (fixed) return fixed[1]
+    for (var i = 0; i < bubbleSysFontList.length; i++) if (bubbleSysFontList[i].v === v) return bubbleSysFontList[i].l
+    if (v) {
+      var first = String(v).split(',')[0].replace(/^["']+|["']+$/g, '')
+      if (first && first !== 'sans-serif' && first !== 'serif' && first !== 'monospace') return first.slice(0, 16)
+    }
+    return '微软雅黑'
+  }
+  function optionList() {
+    var list = []
+    var seen = {}
+    for (var i = 0; i < BUBBLE_FONT_OPTIONS.length; i++) {
+      list.push(BUBBLE_FONT_OPTIONS[i])
+      seen[bubbleFontFamilyKey(BUBBLE_FONT_OPTIONS[i][0])] = true
+    }
+    for (var s = 0; s < bubbleSysFontList.length; s++) {
+      var key = bubbleFontFamilyKey(bubbleSysFontList[s].v)
+      if (!seen[key]) { seen[key] = true; list.push([bubbleSysFontList[s].v, bubbleSysFontList[s].l]) }
+    }
+    return list
+  }
+  function sameFamily(a, b) { return bubbleFontFamilyKey(a) === bubbleFontFamilyKey(b) }
+  function syncFamilyHead() {
+    var v = currentVal()
+    head.textContent = labelOf(v)
+    head.style.fontFamily = v
+    head.style.fontWeight = '400'
+    head.style.fontStyle = 'normal'
+    head.title = '当前: ' + labelOf(v) + ';点击选择已安装字体'
+  }
+  function variantList() { return bubbleFontVariantsFor(currentVal()) || [] }
+  function selectedVariant() {
+    var all = variantList()
+    if (all.length <= 1) return { none: true, name: '无', info: null, all: all }
+    var raw = rawVariant().toLowerCase()
+    var found = null
+    if (raw) {
+      for (var i = 0; i < all.length; i++) if (all[i].name.toLowerCase() === raw) { found = all[i]; break }
+    }
+    if (!found) {
+      for (var j = 0; j < all.length; j++) if (all[j].weight === 400 && !all[j].italic) { found = all[j]; break }
+    }
+    if (!found) found = all[0]
+    return { none: false, name: found.name, info: found, all: all }
+  }
+  function syncStyleHead() {
+    var chosen = selectedVariant()
+    var v = currentVal()
+    styleHead.textContent = chosen.none ? '无' : chosen.name
+    styleHead.style.fontFamily = v
+    styleHead.style.fontWeight = chosen.none ? '400' : String(chosen.info.weight)
+    styleHead.style.fontStyle = (!chosen.none && chosen.info.italic) ? 'italic' : 'normal'
+    styleHead.title = chosen.none
+      ? '该字体没有可选的字重/样式区别'
+      : '当前样式: ' + chosen.name + ';点击切换字重/斜体'
+  }
+  function syncHeads() { syncFamilyHead(); syncStyleHead() }
+  function closeMenus() {
+    if (bubbleFontOpenMenu) bubbleFontOpenMenu.classList.remove('dshwv-rgbopen')
+    bubbleFontOpenMenu = null
+  }
+  function fillFamily() {
+    menu.innerHTML = ''
+    var cur = currentVal()
+    var all = optionList()
+    for (var i = 0; i < all.length; i++) {
+      (function (fv, flab) {
+        var o = document.createElement('div')
+        o.className = 'dshwv-rgbopt' + (sameFamily(fv, cur) ? ' dshwv-rgbcur' : '')
+        o.textContent = flab
+        o.style.fontFamily = fv
+        o.addEventListener('click', function () {
+          if (setVal) setVal(fv)
+          // 换字体家族时旧样式名不再沿用；由用户按新字体的实际样式选择。
+          if (setStyle) setStyle('')
+          closeMenus()
+          syncHeads()
+          fillFamily()
+          fillStyle()
+        })
+        menu.appendChild(o)
+      })(all[i][0], all[i][1])
+    }
+  }
+  function fillStyle() {
+    styleMenu.innerHTML = ''
+    var chosen = selectedVariant()
+    if (chosen.none) {
+      var noneOpt = document.createElement('div')
+      noneOpt.className = 'dshwv-rgbopt dshwv-rgbcur'
+      noneOpt.textContent = '无'
+      noneOpt.addEventListener('click', function () { closeMenus() })
+      styleMenu.appendChild(noneOpt)
+      return
+    }
+    for (var i = 0; i < chosen.all.length; i++) {
+      (function (variant) {
+        var o = document.createElement('div')
+        o.className = 'dshwv-rgbopt' + (variant.name === chosen.name ? ' dshwv-rgbcur' : '')
+        o.textContent = variant.name
+        o.style.fontFamily = currentVal()
+        o.style.fontWeight = String(variant.weight)
+        o.style.fontStyle = variant.italic ? 'italic' : 'normal'
+        o.addEventListener('click', function () {
+          if (setStyle) setStyle(variant.name)
+          closeMenus()
+          syncHeads()
+          fillFamily()
+          fillStyle()
+        })
+        styleMenu.appendChild(o)
+      })(chosen.all[i])
+    }
+  }
+  function afterFontData(openMenu, openHead) {
+    syncHeads()
+    fillFamily()
+    fillStyle()
+    if (bubbleFontOpenMenu === openMenu && openMenu) dshwDropOpen(openMenu, openHead)
+  }
+  head.addEventListener('click', function (e) {
+    e.stopPropagation()
+    if (bubbleFontOpenMenu === menu) { closeMenus(); return }
+    closeMenus()
+    fillFamily()
+    bubbleFontOpenMenu = menu
+    dshwDropOpen(menu, head)
+    // 打开字体列表时申请/读取系统字体（含每个实际字重与斜体样式）。
+    refreshSystemFonts(function () { afterFontData(menu, head) })
+  })
+  styleHead.addEventListener('click', function (e) {
+    e.stopPropagation()
+    if (bubbleFontOpenMenu === styleMenu) { closeMenus(); return }
+    closeMenus()
+    fillStyle()
+    bubbleFontOpenMenu = styleMenu
+    dshwDropOpen(styleMenu, styleHead)
+    refreshSystemFonts(function () { afterFontData(styleMenu, styleHead) })
+  })
+  if (!window.__dshwFontDocBound) {
+    window.__dshwFontDocBound = true
+    document.addEventListener('pointerdown', function (e) {
+      if (!bubbleFontOpenMenu) return
+      try {
+        if (e.target && e.target.closest && (
+          e.target.closest('.dshwv-fontwrap') || e.target.closest('.dshwv-fontstylewrap') ||
+          e.target.closest('.dshwv-rgbmenu')
+        )) return
+      } catch (err) {}
+      closeMenus()
+    }, true)
+  }
+  syncHeads()
+  fillFamily()
+  fillStyle()
+  return row
+}
+// 模块/气泡行的常用封装：选择具体样式时写入 fontVariant 并清掉旧的加粗/斜体开关，
+// 使“样式”下拉选到的实际字重（Light/Regular/Semibold/Bold/Black…）立即生效。
+function bubbleFontEditRowForModule(m, onChange) {
+  var changed = typeof onChange === 'function' ? onChange : function () {}
+  return bubbleFontEditRow(
+    function () { return m.fontFamily || '' },
+    function (v) { m.fontFamily = v || ''; changed() },
+    function () { return m.fontVariant || '' },
+    function (v) { m.fontVariant = v || ''; if (v) { m.bold = false; m.italic = false } changed() }
+  )
+}
 function moduleTypeName(t, m) {
   if (BUBBLE_CLOCK_META[t]) return BUBBLE_CLOCK_META[t].label
+  if (t === 'workrest') return '调班调休'
   if (t === 'balance') return '总余额(充值金额+赠金)'
   // v782：赠金 / 充值余额两个数值模块的类型名（v787 改显示文案）
   if (t === 'bonus') return '赠金'
@@ -12974,6 +13546,7 @@ function renderModuleEditor() {
     inp.value = m.tpl || ''
     function hintOf() {
       if (bubbleIsClockMod(m)) return BUBBLE_CLOCK_META[m.type].placeholder
+      if (bubbleIsWorkrestMod(m)) return '例: {status}'
       if (m.type === 'balance') return '例: {balance_ds}'
       if (m.type === 'bonus') return '例: {bonus_ds} 或 赠金 {bonus_ds}'
       if (m.type === 'recharge') return '例: {recharge_ds} 或 余额 {recharge_ds}'
@@ -13137,7 +13710,12 @@ function renderModuleEditor() {
       r2.appendChild(psNum)
       box.appendChild(r2)
       // 自定义字体选择(写入本句 fontFamily)
-      box.appendChild(bubbleFontEditRow(function () { return lineVal(l.fontFamily, m.fontFamily, '') }, function (v) { l.fontFamily = v || '' }))
+      box.appendChild(bubbleFontEditRow(
+        function () { return lineVal(l.fontFamily, m.fontFamily, '') || '' },
+        function (v) { l.fontFamily = v || '' },
+        function () { return lineVal(l.fontVariant, m.fontVariant, '') || '' },
+        function (v) { l.fontVariant = v || ''; if (v) { l.bold = false; l.italic = false } }
+      ))
       // 颜色(有跑马灯时不显示颜色行)
       if (!l.rgb) bubbleColorEdit(box, function () { return lineVal(l.color, m.color, '') }, function (v) { l.color = v }, '颜色')
       // 底色(仅该句;默认无;纯色/跑马灯)
@@ -13522,11 +14100,11 @@ function renderModuleEditor() {
       // 峰谷/倒计时:高峰/空闲 各占一行 = 左[状态色下拉(纯色时带色板/默认钮)] 右[底色下拉],
       // 底色标签固定为「底色」,两侧各约占一半宽
       var peakStates = [
-        { label: '高峰色', colorKey: 'peakColor', rgbKey: 'peakRgb', defaultHex: '#e0433f', defaultText: '默认红', bgKey: 'peakBg', bgRgbKey: 'peakBgRgb', bgHex: '#fbe7e6' },
-        { label: '空闲色', colorKey: 'offColor', rgbKey: 'offRgb', defaultHex: '#2fa24c', defaultText: '默认绿', bgKey: 'offBg', bgRgbKey: 'offBgRgb', bgHex: '#e4f3e7' },
+        { label: '高峰色', colorKey: 'peakColor', rgbKey: 'peakRgb', defaultHex: '#990000', defaultText: '默认红', bgKey: 'peakBg', bgRgbKey: 'peakBgRgb', bgHex: '#fbe7e6' },
+        { label: '空闲色', colorKey: 'offColor', rgbKey: 'offRgb', defaultHex: '#009999', defaultText: '默认青', bgKey: 'offBg', bgRgbKey: 'offBgRgb', bgHex: '#d9f2f2' },
       ]
-      if (!m.peakColor) m.peakColor = '#e0433f'
-      if (!m.offColor) m.offColor = '#2fa24c'
+      if (!m.peakColor) m.peakColor = '#990000'
+      if (!m.offColor) m.offColor = '#009999'
       for (var psi = 0; psi < peakStates.length; psi++) {
         (function (st) {
           var grp = document.createElement('div')
@@ -13571,7 +14149,12 @@ function renderModuleEditor() {
           clockEditAccentRow.className = 'dshwv-audiorow'
           bubbleClockCreateAutoColorRow(clockEditAccentRow, clockEditSpec.label, m, null, clockEditSpec.enableKey)
           moduleBodyEl.appendChild(clockEditAccentRow)
-          moduleBodyEl.appendChild(bubbleClockBuildColorPicker(clockEditSpec, m, null).row)
+          var clockEditGrp = document.createElement('div')
+          clockEditGrp.className = 'dshwv-peakrow'
+          clockEditGrp.appendChild(bubbleClockBuildColorPicker(clockEditSpec, m, null).row)
+          var clockEditBg = bubbleClockBuildBackgroundPicker(clockEditSpec, m, null)
+          if (clockEditBg) clockEditGrp.appendChild(clockEditBg.row)
+          moduleBodyEl.appendChild(clockEditGrp)
         }
       }
       // v768/v769：对话名模块额外给「保留长度」（与悬浮编辑器共用同一份实现；
@@ -13599,7 +14182,7 @@ function renderModuleEditor() {
   sec.textContent = '样式'
   moduleBodyEl.appendChild(sec)
   // 字体
-  moduleBodyEl.appendChild(bubbleFontEditRow(function () { return m.fontFamily || '' }, function (v) { m.fontFamily = v || '' }))
+  moduleBodyEl.appendChild(bubbleFontEditRowForModule(m))
   // 字号
   var sizeRow = document.createElement('div')
   sizeRow.className = 'dshwv-audiorow'
@@ -18304,6 +18887,7 @@ function bubbleContentTokenMap(m) {
   var v = ''
   var map = {}
   if (bubbleIsClockMod(m)) return bubbleClockTokenMap(m)
+  if (bubbleIsWorkrestMod(m)) return { status: bubbleWorkrestView(m, bubbleClockCurrentSnapshot(Date.now())).word }
   // 自定义模型模块：{balance}/{today} 取该模型自己的数据，并兼容旧的 _ds 写法
   if (bubbleIsModelMod(m) && (m.type === 'balance' || m.type === 'today' || m.type === 'quota' || m.type === 'plan')) {
     map['balance'] = apiModelBalanceText(m.modelId)
@@ -18355,6 +18939,10 @@ function bubbleTplHelpItems(m) {
   var arr = []
   function add(k, d) { arr.push({ k: '{' + k + '}', d: d }) }
   if (bubbleIsClockMod(m)) return bubbleClockTplHelpItems(m)
+  if (bubbleIsWorkrestMod(m)) {
+    add('status', '当天类型：周中/周末/节假/调休/调班；简洁样式下为 班（周中、调班）或 休（周末、节假、调休）')
+    return arr
+  }
   if (bubbleIsModelMod(m) && (m.type === 'balance' || m.type === 'today' || m.type === 'quota' || m.type === 'plan')) {
     if (m.type !== 'quota' && m.type !== 'plan') {
       add('balance', '该模型的余额')
@@ -18767,7 +19355,8 @@ function bubblePeakRowApply(x, peak) {
 // v209: 计算单个模块要显示的行文本(与随机选中行),每次全新计算、不跨行复用状态
 function bubbleRowContentOf(mod) {
   mod = mod || {}
-  if (bubbleIsClockMod(mod)) return { txt: bubbleClockRowText(mod, Date.now(), bubbleClockHolidayList()), line: null }
+  if (bubbleIsClockMod(mod)) return { txt: bubbleClockRowText(mod, Date.now()), line: null }
+  if (bubbleIsWorkrestMod(mod)) return { txt: bubbleWorkrestRowText(mod), line: null }
   if (mod.type === 'nextpeak' || (mod.type === 'peak' && bubbleIsPeakCount(mod))) return { txt: bubbleCountTextOf(mod), line: null }
   if (mod.type === 'balance') {
     var bv = bubbleIsModelMod(mod) ? apiModelBalanceText(mod.modelId) : bubbleAmountText()
@@ -18858,16 +19447,22 @@ function bubbleRowsTo(parentEl, mods) {
       }
     }
     if (effBgRgb === 'true') effBgRgb = 'macaron' // 兼容旧布尔数据
-    var needBg = !!(effBgRgb || effBg)
+    var dynamicDayModule = bubbleIsClockMod(m) || bubbleIsWorkrestMod(m)
+    var hasStaticBg = !!(effBgRgb || effBg)
+    // 时间/调班调休模块会在跨时段或跨日时原地换底色；始终保留内层文字 span，
+    // 这样 ticker 可以只切换 row 的底色而不重排整泡文字。
+    var needBg = hasStaticBg || dynamicDayModule
     var row = document.createElement('div')
     row.className = 'dshwv-trow'
     // 有底色时:文字放入内层 span,底色作为 row 的独立底层(纯色/跑马灯都在 row 上)——
     // 底色与文字(含文字跑马灯/颜色)不再互相占用 background,可共存,文字不必转白
     var tx = row
     if (needBg) {
-      row.style.padding = '1px 6px'
-      row.style.borderRadius = '7px'
-      row.style.textShadow = 'none'
+      if (hasStaticBg) {
+        row.style.padding = '1px 6px'
+        row.style.borderRadius = '7px'
+        row.style.textShadow = 'none'
+      }
       tx = document.createElement('span')
       tx.className = 'dshwv-trowtx'
       row.appendChild(tx)
@@ -18879,14 +19474,17 @@ function bubbleRowsTo(parentEl, mods) {
       row.style.maxWidth = 'none'
     }
     row.style.fontSize = 'calc(var(--dshw-u) * ' + bubbleModuleFontU(fSize) + ')'
-    // 加粗:普通模块 700;余额模块默认本就 800(重档),勾选加粗须用更重 900,避免“700 < 默认800”反而变细
-    if (fBold) row.style.fontWeight = (m.type === 'balance') ? '900' : '700'
-    else if (m.type === 'balance') row.style.fontWeight = '800'
-    if (fItalic) row.style.fontStyle = 'italic'
-    if (fUl) row.style.textDecoration = 'underline'
+    // 统一字体解析：未设字体 → 微软雅黑；显式选定实际样式（fontVariant）时
+    // 按该样式的字重/斜体渲染；未选样式时保留旧的加粗/斜体与余额默认重档。
     var fFont = m.fontFamily || ''
+    var fVariant = m.fontVariant
     if (line && line.fontFamily) fFont = line.fontFamily
-    if (fFont) row.style.fontFamily = fFont
+    if (line && line.fontVariant !== undefined && line.fontVariant !== null && line.fontVariant !== '') fVariant = line.fontVariant
+    var fontCss = bubbleFontCssOf(fFont, fVariant, fBold, fItalic, m.type === 'balance' ? 800 : 400)
+    row.style.fontFamily = fontCss.family
+    row.style.fontWeight = String(fontCss.weight)
+    row.style.fontStyle = fontCss.fontStyle
+    if (fUl) row.style.textDecoration = 'underline'
     // 倒计时:数字等宽(tabular-nums),每秒变化时字符宽度不变 → 底色长度稳定
     if (bubbleIsPeakCount(m)) row.style.fontVariantNumeric = 'tabular-nums'
     var marquee = fRgb
@@ -18968,7 +19566,7 @@ function bubbleRowsTo(parentEl, mods) {
   // 倒计时块:注册文字节点(带底色时为内层 span),由每秒 ticker 刷新文案与配色
   function registerIfCountdown(blk) {
     if (bubbleIsPeakCount(blk.mod)) bubbleCountdownRegister(blk.tx, blk.mod)
-    if (bubbleIsClockMod(blk.mod)) bubbleClockRegister(blk)
+    if (bubbleIsClockMod(blk.mod) || bubbleIsWorkrestMod(blk.mod)) bubbleClockRegister(blk)
     // v733：非 count 的峰谷行登记到同一个 ticker，状态切换时原地刷新（原来只在渲染时取一次）
     else if (blk.mod && blk.mod.type === 'peak') bubblePeakRowRegister(blk.el, blk.tx, blk.mod, blk.curPeak)
   }
