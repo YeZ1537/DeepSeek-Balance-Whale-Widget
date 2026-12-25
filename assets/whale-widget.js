@@ -9103,32 +9103,63 @@ function bubbleDefaultModules(kind) {
   // 这五个类型既可作普通泡泡模块，也自动出现在「按压泡泡设置」等模块化编辑器。
   // 核心纯函数只接收毫秒时间与节假日日期表，便于 tools/clock-modules-test.mjs 直接测试。
   var BUBBLE_CLOCK_IDLE_COLOR = '#009999'
+  var BUBBLE_CLOCK_MAKEUP_COLOR = '#0000ff'
   var BUBBLE_CLOCK_META = {
     clockDate: {
-      label: '公历日期', token: 'date', placeholder: '例: {date} 或 日期 {date}',
-      help: '北京时间的公历日期，格式 YYYY/MM/DD',
+      label: '公历日期', defaultTpl: '{yyyy}/{mm}/{dd}', placeholder: '例: {yyyy}/{mm}/{dd} 或 {yy}年{mm}月{dd}日',
+      help: '北京时间的公历日期',
+      tokenHelp: [
+        ['yyyy', '四位公历年份，如 2026'],
+        ['yy', '公历年份的后两位，如 26'],
+        ['mm', '两位月份（01–12）'],
+        ['dd', '两位日期（01–31）'],
+      ],
     },
     clockGanzhi: {
-      label: '干支记日', token: 'ganzhi', placeholder: '例: {ganzhi} 或 今日 {ganzhi}',
-      help: '干支纪年、纪月、纪日（年柱-月柱-日柱，如 丙午-庚子-壬申）',
+      label: '干支记日', defaultTpl: '{ganzhi-y}-{ganzhi-m}-{ganzhi-d}', placeholder: '例: {ganzhi-y}-{ganzhi-m}-{ganzhi-d} 或 {ganzhi-d}日',
+      help: '干支纪年、纪月、纪日',
+      tokenHelp: [
+        ['ganzhi-y', '干支纪年的年柱，如 丙午'],
+        ['ganzhi-m', '干支纪月的月柱，如 庚子'],
+        ['ganzhi-d', '干支纪日的日柱，如 壬申'],
+      ],
     },
     clockLunar: {
-      label: '农历日期', token: 'lunar', placeholder: '例: {lunar} 或 农历 {lunar}',
-      help: '北京时间的农历月日（含闰月，如 十一月十六日）',
+      label: '农历日期', defaultTpl: '{lunar-m}月{lunar-d}', placeholder: '例: {lunar-m}月{lunar-d} 或 {lunar-d}',
+      help: '北京时间的农历月日（含闰月；不含末尾“日”字）',
+      tokenHelp: [
+        ['lunar-m', '农历月名（不含“月”字），如 十一、正、腊、闰六'],
+        ['lunar-d', '农历日名：1–10 为初一–初十，11–19 为十一–十九，20 为二十，21–29 为廿一–廿九，30 为三十'],
+      ],
     },
     clockTime: {
-      label: '北京时间', token: 'time', placeholder: '例: {time} 或 北京时间 {time}',
+      label: '北京时间', defaultTpl: '{time}', placeholder: '例: {time} 或北京时间 {time}',
       help: '北京时间 HH:mm（24 小时制，每秒刷新）',
+      tokenHelp: [['time', '北京时间 HH:mm（24 小时制）']],
     },
     clockWeekday: {
-      label: '星期', token: 'weekday', placeholder: '例: {weekday} 或 {weekday}',
-      help: '星期（中文|日文曜日，如 星期四|木曜日）',
+      label: '星期', defaultTpl: '星期{week}|{week-qiyao}曜日', placeholder: '例: 星期{week}|{week-qiyao}曜日 或 星期{week-oral}',
+      help: '北京时间的星期、日文曜日或中文口语星期',
+      tokenHelp: [
+        ['week', '星期几：一、二、三、四、五、六、日（周日用“日”）'],
+        ['week-qiyao', '日文曜日：日、月、火、水、木、金、土（配“曜日”使用）'],
+        ['week-oral', '口语写法：一、二、三、四、五、六、天（周日用“天”，即星期天）'],
+      ],
     },
   }
-  var BUBBLE_CLOCK_ACCENT_HINT = {
-    clockDate: '法定节假日当天自动变为 #009999',
-    clockTime: '工作日非高峰时段自动变为 #009999',
-    clockWeekday: '周六、周日自动变为 #009999',
+  // 每个特殊样式项：勾选框控制是否应用；颜色设置参考峰谷模块「空闲色」，
+  // 同时支持纯色与跑马灯渐变。未设置时分别回落到 009999（青）/ 0000ff（蓝）。
+  var BUBBLE_CLOCK_SPECS = {
+    clockDate: [
+      { enableKey: 'autoIdleColor', label: '法定节假日应用空闲色', colorLabel: '空闲色', colorKey: 'idleColor', rgbKey: 'idleRgb', defaultHex: BUBBLE_CLOCK_IDLE_COLOR, defaultText: '默认青' },
+      { enableKey: 'autoMakeupColor', label: '调班周六日应用调班色', colorLabel: '调班色', colorKey: 'makeupColor', rgbKey: 'makeupRgb', defaultHex: BUBBLE_CLOCK_MAKEUP_COLOR, defaultText: '默认蓝' },
+    ],
+    clockTime: [
+      { enableKey: 'autoIdleColor', label: '低谷时段应用空闲色', colorLabel: '空闲色', colorKey: 'idleColor', rgbKey: 'idleRgb', defaultHex: BUBBLE_CLOCK_IDLE_COLOR, defaultText: '默认青' },
+    ],
+    clockWeekday: [
+      { enableKey: 'autoIdleColor', label: '周六、日应用空闲色', colorLabel: '空闲色', colorKey: 'idleColor', rgbKey: 'idleRgb', defaultHex: BUBBLE_CLOCK_IDLE_COLOR, defaultText: '默认青' },
+    ],
   }
   // 内置 2026–2027 是离线兜底；运行中 state.peakHolidays 会带上宿主同步到的
   // 更新年份(.dshw-holidays.json)，与鲸鱼峰谷模块共用同一份数据。
@@ -9150,12 +9181,21 @@ function bubbleDefaultModules(kind) {
     return out
   }
   var BUBBLE_CLOCK_FALLBACK_HOLIDAYS = bubbleClockExpandRanges(BUBBLE_CLOCK_BUILTIN_RANGES)
+  // 国务院年度安排里的调休上班日（全部是周六 / 周日）。仅用于给公历日期提供
+  // 离线「调班周六日」识别；新同步到的年份由宿主随 state.peakMakeupDays 下发。
+  var BUBBLE_CLOCK_FALLBACK_MAKEUP_DAYS = [
+    '2026-01-04', '2026-02-14', '2026-02-28', '2026-05-09', '2026-09-20', '2026-10-10',
+    '2027-01-31', '2027-02-14', '2027-05-08', '2027-09-26', '2027-10-09',
+  ]
 
   function bubbleIsClockMod(m) {
     return !!(m && Object.prototype.hasOwnProperty.call(BUBBLE_CLOCK_META, m.type))
   }
+  function bubbleClockSpecs(type) {
+    return BUBBLE_CLOCK_SPECS[type] || []
+  }
   function bubbleClockCanAccent(type) {
-    return !!(BUBBLE_CLOCK_ACCENT_HINT[type])
+    return bubbleClockSpecs(type).length > 0
   }
   function bubbleClockPad2(n) { return n < 10 ? '0' + n : String(n) }
   function bubbleClockBeijingParts(ms) {
@@ -9184,7 +9224,7 @@ function bubbleDefaultModules(kind) {
         })
       } catch (err) { bubbleClockLunarFormatter = null }
     }
-    if (!bubbleClockLunarFormatter) return { month: '', day: 0, text: '—' }
+    if (!bubbleClockLunarFormatter) return { month: '', monthToken: '', day: 0, dayName: '', text: '—' }
     try {
       var parts = bubbleClockLunarFormatter.formatToParts(new Date(Number(ms)))
       var month = ''
@@ -9193,15 +9233,22 @@ function bubbleDefaultModules(kind) {
         if (parts[i].type === 'month') month = parts[i].value
         if (parts[i].type === 'day') day = Number(parts[i].value)
       }
-      return { month: month, day: day, text: month + ((BUBBLE_CLOCK_LUNAR_DAYS[day] || String(day)) + '日') }
-    } catch (err) { return { month: '', day: 0, text: '—' } }
+      // {lunar-m} 不含“月”字（模板里写 {lunar-m}月），闰月保留“闰”前缀。
+      // {lunar-d} 为初一…初十、十一…十九、二十、廿一…廿九、三十；不带末尾“日”。
+      var monthToken = month.replace(/月$/, '')
+      var dayName = BUBBLE_CLOCK_LUNAR_DAYS[day] || String(day)
+      return { month: month, monthToken: monthToken, day: day, dayName: dayName, text: monthToken + '月' + dayName }
+    } catch (err) { return { month: '', monthToken: '', day: 0, dayName: '', text: '—' } }
   }
 
   // —— 干支：日柱用儒略日六十甲子循环；月柱按太阳黄经每 30° 一节换月 ——
   var BUBBLE_CLOCK_STEMS = '甲乙丙丁戊己庚辛壬癸'.split('')
   var BUBBLE_CLOCK_BRANCHES = '子丑寅卯辰巳午未申酉戌亥'.split('')
-  var BUBBLE_CLOCK_WEEKDAYS_CN = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六']
-  var BUBBLE_CLOCK_WEEKDAYS_JP = ['日曜日', '月曜日', '火曜日', '水曜日', '木曜日', '金曜日', '土曜日']
+  // 索引均为 getUTCDay(): 0=周日 … 6=周六。
+  // {week}=一…六/日；{week-oral}=一…六/天（周日“星期天”）；{week-qiyao}=日/月/火/水/木/金/土。
+  var BUBBLE_CLOCK_WEEK_VALUES = ['日', '一', '二', '三', '四', '五', '六']
+  var BUBBLE_CLOCK_WEEK_ORAL_VALUES = ['天', '一', '二', '三', '四', '五', '六']
+  var BUBBLE_CLOCK_WEEK_QIYAO_VALUES = ['日', '月', '火', '水', '木', '金', '土']
   function bubbleClockJulianDay(year, month, day) {
     var a = Math.floor((14 - month) / 12)
     var y = year + 4800 - a
@@ -9246,32 +9293,48 @@ function bubbleDefaultModules(kind) {
     return { yearPillar: yearPillar, monthPillar: monthPillar, dayPillar: dayPillar, text: yearPillar + '-' + monthPillar + '-' + dayPillar }
   }
 
-  // 纯函数：给定时空与节假日表，返回五行文本及三行独立的空闲高亮条件。
-  // 节假日表可以是 YYYY-MM-DD 字符串数组，也可以是 { 'YYYY-MM-DD': ... } 对象。
-  function bubbleClockSnapshot(ms, holidays) {
+  function bubbleClockInDateSet(dateKey, dates) {
+    if (Array.isArray(dates)) return dates.indexOf(dateKey) !== -1
+    return !!(dates && typeof dates === 'object' && dates[dateKey])
+  }
+  // 纯函数：给定时刻、放假日表与调班日表，返回五行默认文本、各自占位符的值与特殊样式状态。
+  // accents[type] = 'idle'（空闲色）| 'makeup'（调班色）| ''（普通样式）。
+  // 日期表/调班表可以是 YYYY-MM-DD 字符串数组，也可以是 { 'YYYY-MM-DD': ... } 对象。
+  function bubbleClockSnapshot(ms, holidays, makeupDays) {
     var n = Number(ms)
     if (!isFinite(n)) n = Date.now()
     var p = bubbleClockBeijingParts(n)
-    var dateText = p.year + '/' + bubbleClockPad2(p.month) + '/' + bubbleClockPad2(p.day)
+    var yyyy = String(p.year)
+    var yy = bubbleClockPad2(((p.year % 100) + 100) % 100)
+    var mm = bubbleClockPad2(p.month)
+    var dd = bubbleClockPad2(p.day)
+    var dateText = yyyy + '/' + mm + '/' + dd
     var dateKey = p.year + '-' + bubbleClockPad2(p.month) + '-' + bubbleClockPad2(p.day)
     var hourly = p.hour
     var inMorningPeak = hourly >= 9 && hourly < 12
     var inAfternoonPeak = hourly >= 14 && hourly < 18
     var isWeekend = p.weekday === 0 || p.weekday === 6
-    var isHoliday = false
-    if (Array.isArray(holidays)) isHoliday = holidays.indexOf(dateKey) !== -1
-    else if (holidays && typeof holidays === 'object') isHoliday = !!holidays[dateKey]
-    var weekdayOffPeak = !isWeekend && !isHoliday && !inMorningPeak && !inAfternoonPeak
+    var isHoliday = bubbleClockInDateSet(dateKey, holidays)
+    var isMakeup = isWeekend && bubbleClockInDateSet(dateKey, makeupDays)
+    // 与插件峰谷口径一致：周末及法定节假日全天低谷；周一至周五仅
+    // 09:00–12:00、14:00–18:00 为高峰，其余（含午间及夜间）均为低谷。
+    var isPeak = !isWeekend && !isHoliday && (inMorningPeak || inAfternoonPeak)
+    var isLowValley = !isPeak
     var ganzhi = bubbleClockGanzhiParts(n, p)
     var lunar = bubbleClockLunarParts(n)
     var timeText = bubbleClockPad2(p.hour) + ':' + bubbleClockPad2(p.minute)
-    var weekdayText = BUBBLE_CLOCK_WEEKDAYS_CN[p.weekday] + '|' + BUBBLE_CLOCK_WEEKDAYS_JP[p.weekday]
+    var week = BUBBLE_CLOCK_WEEK_VALUES[p.weekday]
+    var weekOral = BUBBLE_CLOCK_WEEK_ORAL_VALUES[p.weekday]
+    var weekQiyao = BUBBLE_CLOCK_WEEK_QIYAO_VALUES[p.weekday]
+    var weekdayText = '星期' + week + '|' + weekQiyao + '曜日'
     return {
       parts: p,
       dateKey: dateKey,
       isHoliday: isHoliday,
+      isMakeup: isMakeup,
       isWeekend: isWeekend,
-      weekdayOffPeak: weekdayOffPeak,
+      isPeak: isPeak,
+      isLowValley: isLowValley,
       values: {
         clockDate: dateText,
         clockGanzhi: ganzhi.text,
@@ -9279,14 +9342,22 @@ function bubbleDefaultModules(kind) {
         clockTime: timeText,
         clockWeekday: weekdayText,
       },
-      // 严格按三张参考图：日期行=法定节假日；时间行=普通工作日非高峰；星期行=周末。
-      // 法定节假日的工作日/周末由前两行分别高亮，时间行保持默认色（不重复染色）。
+      tokens: {
+        clockDate: { yyyy: yyyy, yy: yy, mm: mm, dd: dd },
+        clockGanzhi: { 'ganzhi-y': ganzhi.yearPillar, 'ganzhi-m': ganzhi.monthPillar, 'ganzhi-d': ganzhi.dayPillar },
+        clockLunar: { 'lunar-m': lunar.monthToken, 'lunar-d': lunar.dayName },
+        clockTime: { time: timeText },
+        clockWeekday: { week: week, 'week-qiyao': weekQiyao, 'week-oral': weekOral },
+      },
+      // 特殊样式触发条件（是否真的应用还取决于模块的勾选框）：
+      // 公历日期：法定节假日→空闲色；调班周六日→调班色。
+      // 北京时间：低谷时段（非高峰）→空闲色。星期：所有周六、周日→空闲色。
       accents: {
-        clockDate: isHoliday,
-        clockGanzhi: false,
-        clockLunar: false,
-        clockTime: weekdayOffPeak,
-        clockWeekday: isWeekend,
+        clockDate: isHoliday ? 'idle' : (isMakeup ? 'makeup' : ''),
+        clockGanzhi: '',
+        clockLunar: '',
+        clockTime: isLowValley ? 'idle' : '',
+        clockWeekday: isWeekend ? 'idle' : '',
       },
     }
   }
@@ -9298,20 +9369,33 @@ function bubbleDefaultModules(kind) {
     }
     return list
   }
+  function bubbleClockMakeupList() {
+    var list = BUBBLE_CLOCK_FALLBACK_MAKEUP_DAYS.slice()
+    var extra = state && Array.isArray(state.peakMakeupDays) ? state.peakMakeupDays : []
+    for (var i = 0; i < extra.length; i++) {
+      if (typeof extra[i] === 'string' && list.indexOf(extra[i]) === -1) list.push(extra[i])
+    }
+    return list
+  }
   function bubbleClockTextFromSnapshot(m, snap) {
     var value = snap.values[m.type] || ''
     if (!m.tpl) return value
-    var token = '{' + BUBBLE_CLOCK_META[m.type].token + '}'
-    return String(m.tpl).split(token).join(value)
+    var tokenValues = (snap.tokens && snap.tokens[m.type]) || {}
+    var keys = Object.keys(tokenValues).sort(function (a, b) { return b.length - a.length })
+    var s = String(m.tpl)
+    for (var i = 0; i < keys.length; i++) s = s.split('{' + keys[i] + '}').join(String(tokenValues[keys[i]]))
+    return s
   }
-  function bubbleClockRowText(m, ms, holidays) {
-    return bubbleClockTextFromSnapshot(m, bubbleClockSnapshot(ms, holidays || bubbleClockHolidayList()))
+  function bubbleClockRowText(m, ms, holidays, makeupDays) {
+    return bubbleClockTextFromSnapshot(m, bubbleClockSnapshot(
+      ms,
+      holidays || bubbleClockHolidayList(),
+      makeupDays || bubbleClockMakeupList(),
+    ))
   }
   function bubbleClockTokenMap(m) {
-    var snap = bubbleClockSnapshot(Date.now(), bubbleClockHolidayList())
-    var map = {}
-    map[BUBBLE_CLOCK_META[m.type].token] = snap.values[m.type] || ''
-    return map
+    var snap = bubbleClockSnapshot(Date.now(), bubbleClockHolidayList(), bubbleClockMakeupList())
+    return Object.assign({}, (snap.tokens && snap.tokens[m.type]) || {})
   }
   function bubbleClockNewModule(type) {
     var meta = BUBBLE_CLOCK_META[type]
@@ -9323,20 +9407,26 @@ function bubbleDefaultModules(kind) {
       clockTime: { size: 7, bold: true, color: '#000000' },
       clockWeekday: { size: 4, bold: true, color: '#000000' },
     }[type]
-    var m = { type: type, tpl: '{' + meta.token + '}', size: defaults.size, bold: defaults.bold, color: defaults.color }
-    if (bubbleClockCanAccent(type)) m.autoIdleColor = true
+    var m = { type: type, tpl: meta.defaultTpl, size: defaults.size, bold: defaults.bold, color: defaults.color }
+    var specs = bubbleClockSpecs(type)
+    for (var i = 0; i < specs.length; i++) {
+      m[specs[i].enableKey] = true
+      m[specs[i].rgbKey] = ''
+      m[specs[i].colorKey] = specs[i].defaultHex
+    }
     return m
   }
   function bubbleClockTplHelpItems(m) {
     if (!bubbleIsClockMod(m)) return []
     var meta = BUBBLE_CLOCK_META[m.type]
-    return [{ k: '{' + meta.token + '}', d: meta.help }]
+    return (meta.tokenHelp || []).map(function (item) { return { k: '{' + item[0] + '}', d: item[1] } })
   }
   function bubbleClockEditorNote(m) {
-    return '该模块自动显示' + BUBBLE_CLOCK_META[m.type].help + '；可用 {' + BUBBLE_CLOCK_META[m.type].token + '} 微调文字，并可调下方颜色 / 字号'
+    return '该模块自动显示' + BUBBLE_CLOCK_META[m.type].help + '；可用占位符微调文字，并可调下方颜色 / 字号'
   }
-  function bubbleClockCreateAutoColorRow(row, labelText, m, onChange) {
+  function bubbleClockCreateAutoColorRow(row, labelText, m, onChange, enableKey) {
     try {
+      var key = enableKey || 'autoIdleColor'
       var lab = document.createElement('label')
       lab.style.display = 'inline-flex'
       lab.style.alignItems = 'center'
@@ -9344,11 +9434,11 @@ function bubbleDefaultModules(kind) {
       lab.title = labelText
       var cb = document.createElement('input')
       cb.type = 'checkbox'
-      cb.checked = m.autoIdleColor !== false
+      cb.checked = m[key] !== false
       var tx = document.createElement('span')
       tx.textContent = labelText
       cb.addEventListener('change', function () {
-        m.autoIdleColor = cb.checked
+        m[key] = cb.checked
         try { if (typeof onChange === 'function') onChange() } catch (err) {}
       })
       lab.appendChild(cb)
@@ -9357,44 +9447,97 @@ function bubbleDefaultModules(kind) {
       return cb
     } catch (err) { return null }
   }
+  // 参考峰谷模块的「空闲色 / 底色」控件：qColorSelectBuild 支持纯色取色、
+  // 一键恢复默认青/蓝与全部跑马灯方案。颜色写入模块级字段，随泡泡配置保存。
+  function bubbleClockBuildColorPicker(spec, m, onChange) {
+    function changed() {
+      try { if (typeof onChange === 'function') onChange() } catch (err) {}
+    }
+    function setHexValue(hex) {
+      m[spec.colorKey] = hex
+      // qColorSelectBuild 的「默认青/默认蓝」按钮只回调色值；同步 color 控件
+      // 的显示值，避免预览已经恢复默认色而色块仍停在旧颜色。
+      try {
+        var input = picker && picker.row && picker.row.querySelector('input[type="color"]')
+        if (input) input.value = hex
+      } catch (err) {}
+      changed()
+    }
+    var curMode = m[spec.rgbKey] ? String(m[spec.rgbKey]) : 'solid'
+    if (curMode === 'solid' && !m[spec.colorKey]) m[spec.colorKey] = spec.defaultHex
+    var picker = qColorSelectBuild(curMode, function (v) {
+      if (v === 'solid') {
+        m[spec.rgbKey] = ''
+        if (!m[spec.colorKey]) m[spec.colorKey] = spec.defaultHex
+      } else {
+        m[spec.rgbKey] = v
+        m[spec.colorKey] = ''
+      }
+      picker.sync(v === 'solid' ? 'solid' : v, m[spec.colorKey] || spec.defaultHex, function (hex) {
+        setHexValue(hex)
+      })
+      changed()
+    }, { label: spec.colorLabel, defaultHex: spec.defaultHex, defaultText: spec.defaultText })
+    picker.sync(curMode, m[spec.colorKey] || spec.defaultHex, function (hex) {
+      setHexValue(hex)
+    })
+    return picker
+  }
   // —— 展示中的时间模块：每秒只做必要的原地更新 ——
   // 跨分钟时改文字；跨过 09:00 / 12:00 / 14:00 / 18:00 或日期变化时
   // 改对应行的颜色。不会重排整泡，不影响跑马灯/随机语句等原有动画。
   var bubbleClockRows = []
   var bubbleClockTicker = null
-  function bubbleClockSetAccent(entry, on) {
+  function bubbleClockActiveAccent(m, snap) {
+    var active = (snap && snap.accents && snap.accents[m.type]) || ''
+    if (active === 'idle' && m.autoIdleColor === false) return ''
+    if (active === 'makeup' && m.autoMakeupColor === false) return ''
+    return active
+  }
+  // active: 'idle' → 空闲色（默认 #009999）；'makeup' → 调班色（默认 #0000ff）；'' → 模块普通文字色。
+  // 三种状态都支持纯色或与峰谷模块相同的跑马灯渐变类。
+  function bubbleClockSetAccent(entry, active) {
     try {
       var m = entry.mod
       var row = entry.row
-      var gradientTarget = m.rgb ? (entry.tx === row ? row : entry.tx) : null
-      if (on) {
-        if (gradientTarget) {
-          bubblePeakRowClearClass(gradientTarget, 'dshwv-rgb')
-          gradientTarget.style.animationDuration = ''
-        }
-        row.style.color = BUBBLE_CLOCK_IDLE_COLOR
+      // tx 是承载文字的元素：无底色时它就是 row；有底色时是内层 span。
+      // blockOf() 原本把跑马灯加在同一个元素上，这里先清掉再按当前状态重画。
+      var tx = entry.tx
+      bubblePeakRowClearClass(tx, 'dshwv-rgb')
+      tx.style.animationDuration = ''
+      row.style.color = ''
+      var rgb = ''
+      var color = ''
+      if (active === 'idle') {
+        rgb = m.idleRgb ? String(m.idleRgb) : ''
+        if (!rgb) color = m.idleColor ? String(m.idleColor) : BUBBLE_CLOCK_IDLE_COLOR
+      } else if (active === 'makeup') {
+        rgb = m.makeupRgb ? String(m.makeupRgb) : ''
+        if (!rgb) color = m.makeupColor ? String(m.makeupColor) : BUBBLE_CLOCK_MAKEUP_COLOR
       } else {
-        row.style.color = m.color ? String(m.color) : ''
-        if (gradientTarget) {
-          var scheme = m.rgb === true ? 'macaron' : String(m.rgb || 'macaron')
-          gradientTarget.classList.add('dshwv-rgb')
-          if (bubbleRgbSchemeOk(scheme)) gradientTarget.classList.add('dshwv-rgb-' + scheme)
-          gradientTarget.style.animationDuration = bubbleMarqueeDur()
-        }
+        rgb = m.rgb ? String(m.rgb) : ''
+        if (!rgb) color = m.color ? String(m.color) : ''
+      }
+      if (rgb) {
+        var scheme = rgb === 'true' ? 'macaron' : rgb
+        tx.classList.add('dshwv-rgb')
+        if (bubbleRgbSchemeOk(scheme)) tx.classList.add('dshwv-rgb-' + scheme)
+        tx.style.animationDuration = bubbleMarqueeDur()
+      } else if (color) {
+        row.style.color = color
       }
     } catch (err) {}
   }
   function bubbleClockRegister(blk) {
     try {
       if (!blk || !bubbleIsClockMod(blk.mod)) return
-      var entry = { row: blk.el, tx: blk.tx, mod: blk.mod, highlighted: false }
+      var entry = { row: blk.el, tx: blk.tx, mod: blk.mod, accent: '' }
       bubbleClockRows.push(entry)
       if (!bubbleClockTicker) bubbleClockTicker = setInterval(bubbleClockTick, 1000)
-      var holidays = bubbleClockHolidayList()
-      var snap = bubbleClockSnapshot(Date.now(), holidays)
-      var hi = entry.mod.autoIdleColor !== false && !!snap.accents[entry.mod.type]
-      entry.highlighted = hi
-      if (hi) bubbleClockSetAccent(entry, true)
+      var snap = bubbleClockSnapshot(Date.now(), bubbleClockHolidayList(), bubbleClockMakeupList())
+      entry.accent = bubbleClockActiveAccent(entry.mod, snap)
+      // 即使是普通态也重画一次，确保状态色关闭/恢复后能回到模块自己的 color / rgb。
+      bubbleClockSetAccent(entry, entry.accent)
     } catch (err) {}
   }
   function bubbleClockTick() {
@@ -9405,17 +9548,16 @@ function bubbleDefaultModules(kind) {
         return
       }
       var ms = Date.now()
-      var holidays = bubbleClockHolidayList()
-      var snap = bubbleClockSnapshot(ms, holidays)
+      var snap = bubbleClockSnapshot(ms, bubbleClockHolidayList(), bubbleClockMakeupList())
       for (var i = 0; i < bubbleClockRows.length; i++) {
         var x = bubbleClockRows[i]
         try {
           var txt = bubbleClockTextFromSnapshot(x.mod, snap)
           if (x.tx.textContent !== txt) x.tx.textContent = txt
-          var hi = x.mod.autoIdleColor !== false && !!snap.accents[x.mod.type]
-          if (hi !== x.highlighted) {
-            x.highlighted = hi
-            bubbleClockSetAccent(x, hi)
+          var active = bubbleClockActiveAccent(x.mod, snap)
+          if (active !== x.accent) {
+            x.accent = active
+            bubbleClockSetAccent(x, active)
           }
         } catch (err) {}
       }
@@ -10616,15 +10758,20 @@ function openQuickModuleEditor(m, anchorBtn) {
     var clockHintInput = box.querySelector('.dshwv-qedit-content')
     if (clockHintInput) {
       clockHintInput.placeholder = clockHint.placeholder
-      clockHintInput.title = '可用占位符(英文): {' + clockHint.token + '} — ' + clockHint.help
+      clockHintInput.title = '可用占位符: ' + clockHint.tokenHelp.map(function (item) { return '{' + item[0] + '} ' + item[1] }).join('；')
     }
   }
-  // 时间模块：日期行（法定节假日）/ 时间行（工作日非高峰）/ 星期行（周末）
-  // 默认按原设想在对应空闲条件成立时用 #009999；取消勾选即完全使用自定义颜色。
+  // 时间模块的特殊样式：每项 = 勾选框 + 与峰谷模块同款的颜色选择器。
+  // 公历日期有「空闲色」和「调班色」两组；北京时间、星期各有一组空闲色。
   if (bubbleIsClockMod(m) && bubbleClockCanAccent(m.type)) {
-    var clockAccentRow = qRow()
-    bubbleClockCreateAutoColorRow(clockAccentRow, BUBBLE_CLOCK_ACCENT_HINT[m.type], m, changed)
-    box.appendChild(clockAccentRow)
+    var clockSpecs = bubbleClockSpecs(m.type)
+    for (var cs = 0; cs < clockSpecs.length; cs++) {
+      var clockSpec = clockSpecs[cs]
+      var clockAccentRow = qRow()
+      bubbleClockCreateAutoColorRow(clockAccentRow, clockSpec.label, m, changed, clockSpec.enableKey)
+      box.appendChild(clockAccentRow)
+      box.appendChild(bubbleClockBuildColorPicker(clockSpec, m, changed).row)
+    }
   }
   // v769：对话名模块的「保留长度」（与整窗编辑器共用同一份实现；这里改了会实时刷新预览）
   if (m.type === 'session') box.appendChild(sessionLenRowBuild(qRow, qLabel, m, changed))
@@ -13417,10 +13564,15 @@ function renderModuleEditor() {
       // F1:整句文案模板(如「今日已用 {值}」;留空=默认)
       moduleTplRow()
       if (bubbleIsClockMod(m) && bubbleClockCanAccent(m.type)) {
-        var clockEditAccentRow = document.createElement('div')
-        clockEditAccentRow.className = 'dshwv-audiorow'
-        bubbleClockCreateAutoColorRow(clockEditAccentRow, BUBBLE_CLOCK_ACCENT_HINT[m.type], m, null)
-        moduleBodyEl.appendChild(clockEditAccentRow)
+        var clockEditSpecs = bubbleClockSpecs(m.type)
+        for (var ces = 0; ces < clockEditSpecs.length; ces++) {
+          var clockEditSpec = clockEditSpecs[ces]
+          var clockEditAccentRow = document.createElement('div')
+          clockEditAccentRow.className = 'dshwv-audiorow'
+          bubbleClockCreateAutoColorRow(clockEditAccentRow, clockEditSpec.label, m, null, clockEditSpec.enableKey)
+          moduleBodyEl.appendChild(clockEditAccentRow)
+          moduleBodyEl.appendChild(bubbleClockBuildColorPicker(clockEditSpec, m, null).row)
+        }
       }
       // v768/v769：对话名模块额外给「保留长度」（与悬浮编辑器共用同一份实现；
       // 悬浮窗改了会实时刷新预览，这里点保存才落盘）

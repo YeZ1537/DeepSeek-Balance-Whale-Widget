@@ -7,7 +7,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import {
-  parseHolidayYear, readHolidayCache, writeHolidayCache, holidaysFromHolidayCache,
+  parseHolidayYear, readHolidayCache, writeHolidayCache, holidaysFromHolidayCache, makeupDaysFromHolidayCache,
   fetchHolidayYear, syncHolidayData, emptyHolidayCache, holidayYearsToFetch,
 } from '../lib/holiday-sync.mjs'
 
@@ -87,6 +87,7 @@ try {
   assert.equal(fetchCount, 1)
   assert.ok(fs.existsSync(cacheFile))
   assert.deepEqual(Object.keys(holidaysFromHolidayCache(first.cache)).sort(), ['2028-01-01', '2028-01-02', '2028-01-03', '2028-01-26'])
+  assert.deepEqual(Object.keys(makeupDaysFromHolidayCache(first.cache)).sort(), ['2028-01-22'])
   const onDisk = readHolidayCache(cacheFile)
   assert.equal(onDisk.version, 1)
   assert.equal(onDisk.years['2028'].days.length, 5)
