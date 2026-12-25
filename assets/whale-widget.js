@@ -10741,6 +10741,7 @@ function qColorSelectBuild(current, onPick, opts) {
 }
 function qStyleChecksBuild(getBool, setBool) {
   var row = qRow()
+  var checks = {}
   ;[['加粗', 'bold'], ['斜体', 'italic'], ['下划线', 'ul']].forEach(function (item) {
     var lab = document.createElement('label')
     lab.style.display = 'inline-flex'
@@ -10750,10 +10751,17 @@ function qStyleChecksBuild(getBool, setBool) {
     cb.type = 'checkbox'
     cb.checked = !!getBool(item[1])
     cb.addEventListener('change', function () { setBool(item[1], cb.checked) })
+    checks[item[1]] = cb
     lab.appendChild(cb)
     lab.appendChild(document.createTextNode(item[0]))
     row.appendChild(lab)
   })
+  // 字体样式下拉自动切换斜体状态时，同步把对应复选框勾上/取消（不触发 change）。
+  row.__dshwSyncStyleChecks = function () {
+    for (var k in checks) if (Object.prototype.hasOwnProperty.call(checks, k)) {
+      try { checks[k].checked = !!getBool(k) } catch (err) {}
+    }
+  }
   return row
 }
 // —— 文本模块:完整悬浮编辑(内容/字体字号/样式颜色),实时刷新鲸鱼形预览 ——
@@ -10765,6 +10773,12 @@ function openQuickTextEditor(m, anchorBtn) {
   box.innerHTML = ''
   qeditCtx = { kind: m.type === 'link' ? 'link' : 'text', m: m, anchor: anchorBtn || null }
   function changed() { try { renderBubblePv() } catch (err) {} }
+  var textFontRowEl = null
+  var textGlyphRowEl = null
+  function textFontChanged() {
+    changed()
+    try { if (textGlyphRowEl && textGlyphRowEl.__dshwSyncStyleChecks) textGlyphRowEl.__dshwSyncStyleChecks() } catch (err) {}
+  }
   // 内容(超链接=链接文字)
   var r0 = qRow()
   r0.appendChild(qLabel(m.type === 'link' ? '链接文字' : '内容'))
@@ -10791,7 +10805,8 @@ function openQuickTextEditor(m, anchorBtn) {
     box.appendChild(rUrl)
   }
   // 第一行:字体 + 字号
-  box.appendChild(bubbleFontEditRowForModule(m, changed))
+  textFontRowEl = bubbleFontEditRowForModule(m, textFontChanged)
+  box.appendChild(textFontRowEl)
   var r1 = qRow()
   r1.appendChild(qLabel('字号'))
   var sz = document.createElement('input')
@@ -10810,7 +10825,17 @@ function openQuickTextEditor(m, anchorBtn) {
   r1.appendChild(szNum)
   box.appendChild(r1)
   // 第二行:样式 + 颜色
-  box.appendChild(qStyleChecksBuild(function (k) { return m[k] === true }, function (k, v) { m[k] = v; changed() }))
+  textGlyphRowEl = qStyleChecksBuild(function (k) {
+    if (k === 'italic') return bubbleFontItalicChecked(m.fontFamily || '', m.fontVariant || '', m.italic === true, 400)
+    return m[k] === true
+  }, function (k, v) {
+    if (k === 'italic') {
+      bubbleFontApplyItalicToggle(m, v)
+      bubbleFontSyncRow(textFontRowEl)
+    } else m[k] = v
+    changed()
+  })
+  box.appendChild(textGlyphRowEl)
   // 颜色 + 底色(同一行各占一半;底色默认无)
   var grpT = document.createElement('div')
   grpT.className = 'dshwv-peakrow'
@@ -10882,6 +10907,12 @@ function openQuickModuleEditor(m, anchorBtn) {
   box.innerHTML = ''
   qeditCtx = { kind: 'module', m: m, anchor: anchorBtn || null }
   function changed() { try { renderBubblePv() } catch (err) {} }
+  var moduleFontRowEl = null
+  var moduleGlyphRowEl = null
+  function moduleFontChanged() {
+    changed()
+    try { if (moduleGlyphRowEl && moduleGlyphRowEl.__dshwSyncStyleChecks) moduleGlyphRowEl.__dshwSyncStyleChecks() } catch (err) {}
+  }
   function sizeRow() {
     var r = qRow()
     r.appendChild(qLabel('字号'))
@@ -10902,7 +10933,17 @@ function openQuickModuleEditor(m, anchorBtn) {
     box.appendChild(r)
   }
   function glyphRow() {
-    box.appendChild(qStyleChecksBuild(function (k) { return m[k] === true }, function (k, v) { m[k] = v; changed() }))
+    moduleGlyphRowEl = qStyleChecksBuild(function (k) {
+      if (k === 'italic') return bubbleFontItalicChecked(m.fontFamily || '', m.fontVariant || '', m.italic === true, bubbleFontBaseWeightOf(m))
+      return m[k] === true
+    }, function (k, v) {
+      if (k === 'italic') {
+        bubbleFontApplyItalicToggle(m, v)
+        bubbleFontSyncRow(moduleFontRowEl)
+      } else m[k] = v
+      changed()
+    })
+    box.appendChild(moduleGlyphRowEl)
   }
   function tplRow() {
     var r = qRow()
@@ -11012,7 +11053,8 @@ function openQuickModuleEditor(m, anchorBtn) {
       box.appendChild(wrGrp)
     }
     // 调班调休只使用上方的五种状态色：不再显示通用颜色/底色，避免两套颜色混淆。
-    box.appendChild(bubbleFontEditRowForModule(m, changed))
+    moduleFontRowEl = bubbleFontEditRowForModule(m, moduleFontChanged)
+    box.appendChild(moduleFontRowEl)
     sizeRow()
     glyphRow()
   } else if (m.type === 'peak' || m.type === 'nextpeak') {
@@ -11068,12 +11110,14 @@ function openQuickModuleEditor(m, anchorBtn) {
       })(sts[psi2])
     }
     // 与编辑窗口一致的通用样式:字体 → 字号 → 字形
-    box.appendChild(bubbleFontEditRowForModule(m, changed))
+    moduleFontRowEl = bubbleFontEditRowForModule(m, moduleFontChanged)
+    box.appendChild(moduleFontRowEl)
     sizeRow()
     glyphRow()
   } else {
     // balance / today:内容 → 字体 → 字号 → 字形 → 颜色+底色(同一行各占一半)
-    box.appendChild(bubbleFontEditRowForModule(m, changed))
+    moduleFontRowEl = bubbleFontEditRowForModule(m, moduleFontChanged)
+    box.appendChild(moduleFontRowEl)
     sizeRow()
     glyphRow()
     var grp2 = document.createElement('div')
@@ -11114,6 +11158,18 @@ function openQuickSentenceEditor(line, mod, rowTx, anchorBtn) {
   box.innerHTML = ''
   qeditCtx = { kind: 'line', line: line, mod: mod, anchor: anchorBtn || null }
   function lv(lk, mk, dft) { var v = line[lk]; if (v !== undefined && v !== null) return v; var mv = mod[lk]; if (mv !== undefined && mv !== null) return mv; return dft }
+  function sentenceFamily() { return line.fontFamily || mod.fontFamily || '' }
+  function sentenceVariant() {
+    if (line.fontVariant !== undefined && line.fontVariant !== null && line.fontVariant !== '') return line.fontVariant
+    return mod.fontVariant || ''
+  }
+  function sentenceItalicFlag() {
+    if (line.italic === true) return true
+    if (line.italic === false) return false
+    return mod.italic === true
+  }
+  var sentenceFontRowEl = null
+  var sentenceGlyphRowEl = null
   // 内容
   var r0 = qRow()
   r0.appendChild(qLabel('句子'))
@@ -11128,12 +11184,25 @@ function openQuickSentenceEditor(line, mod, rowTx, anchorBtn) {
   r0.appendChild(tx)
   box.appendChild(r0)
   // 字体 + 字号
-  box.appendChild(bubbleFontEditRow(
-    function () { return lv('fontFamily', 'fontFamily', '') || '' },
+  sentenceFontRowEl = bubbleFontEditRow(
+    function () { return sentenceFamily() },
     function (v) { line.fontFamily = v || '' },
-    function () { return lv('fontVariant', 'fontVariant', '') || '' },
-    function (v) { line.fontVariant = v || ''; if (v) { line.bold = false; line.italic = false } }
-  ))
+    function () { return sentenceVariant() },
+    function (v) {
+      var result
+      if (v) result = bubbleFontStyleSelectResult(sentenceFamily(), v, 400)
+      else {
+        result = bubbleFontFamilyResetResult(sentenceFamily(), sentenceVariant(), sentenceItalicFlag(), 400)
+        // 行级字体/样式要覆盖模块级继承；重置为新家族默认 face 时写实际名字，
+        // 不留下空字符串让渲染器又回退到模块的旧 variant。
+        if (!result.variant) result.variant = bubbleFontBaseFace(sentenceFamily(), '', 400).name
+      }
+      line.fontVariant = result.variant
+      line.italic = result.italic
+      try { if (sentenceGlyphRowEl && sentenceGlyphRowEl.__dshwSyncStyleChecks) sentenceGlyphRowEl.__dshwSyncStyleChecks() } catch (err) {}
+    }
+  )
+  box.appendChild(sentenceFontRowEl)
   var r1 = qRow()
   r1.appendChild(qLabel('字号'))
   var sz = document.createElement('input')
@@ -11152,7 +11221,18 @@ function openQuickSentenceEditor(line, mod, rowTx, anchorBtn) {
   r1.appendChild(szNum)
   box.appendChild(r1)
   // 样式(行级显式 true/false,可真正取消)
-  box.appendChild(qStyleChecksBuild(function (k) { return !!lv(k, k, false) }, function (k, v) { line[k] = v }))
+  sentenceGlyphRowEl = qStyleChecksBuild(function (k) {
+    if (k === 'italic') return bubbleFontItalicChecked(sentenceFamily(), sentenceVariant(), sentenceItalicFlag(), 400)
+    return !!lv(k, k, false)
+  }, function (k, v) {
+    if (k === 'italic') {
+      var result = bubbleFontItalicToggleResult(sentenceFamily(), sentenceVariant(), 400, v)
+      line.fontVariant = result.variant
+      line.italic = result.italic
+      bubbleFontSyncRow(sentenceFontRowEl)
+    } else line[k] = v
+  })
+  box.appendChild(sentenceGlyphRowEl)
   // 颜色
   var curColor = lv('rgb', 'rgb', '') || 'solid'
   var cc = qColorSelectBuild(curColor, function (v) { onPick(v) })
@@ -13008,21 +13088,129 @@ function bubbleFontVariantsFor(familyValue) {
   if (detected && detected.length) return detected
   return BUBBLE_FONT_FALLBACK_STYLES[key] || []
 }
-// 统一渲染入口：family 未设时使用微软雅黑；显式选定样式时以该样式(字重/斜体)为准，
-// 未显式选样式时兼容旧配置的 bold/italic 复选框。余额模块原有的 800 起始字重也保留。
+function bubbleFontNamedFace(family, name) {
+  var raw = String(name == null ? '' : name).trim().toLowerCase()
+  if (!raw) return null
+  var list = bubbleFontVariantsFor(family) || []
+  for (var i = 0; i < list.length; i++) {
+    if (String(list[i].name || '').toLowerCase() === raw) return list[i]
+  }
+  return null
+}
+// 当前「字体 + 样式」下拉选中的基础 face。显式选过样式就按该名字找真实 face；
+// 检测数据暂不可用时退回样式名解析（如 Bold=700、Bold Italic=700+italic）。
+// 旧配置没有选过样式时，普通模块默认 Regular/400；余额模块旧的 800 起始字重保留。
+function bubbleFontBaseFace(family, variant, baseWeight) {
+  var raw = String(variant == null ? '' : variant).trim()
+  var bw = Number(baseWeight) || 400
+  if (raw && raw !== '无') {
+    var named = bubbleFontNamedFace(family, raw)
+    if (named) return named
+    var parsed = bubbleFontVariantInfo(raw)
+    return { name: raw, weight: parsed.weight, italic: parsed.italic }
+  }
+  var list = bubbleFontVariantsFor(family) || []
+  if (list.length && bw < 800) {
+    // 同字重可能有 Regular 和 Narrow 等多个直立 face；默认必须是真正的常规体，
+    // 不能按字母序误选 Narrow（Arial 就有 Narrow/Regular 两个 400 直立样式）。
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].weight === 400 && !list[i].italic && /^(regular|normal|book|roman|standard|plain|text|常规|正常)$/i.test(String(list[i].name || '').trim())) return list[i]
+    }
+    for (var j = 0; j < list.length; j++) if (list[j].weight === 400 && !list[j].italic) return list[j]
+    for (var k = 0; k < list.length; k++) if (!list[k].italic) return list[k]
+    return list[0]
+  }
+  return { name: 'Regular', weight: bw, italic: false }
+}
+function bubbleFontStyleStem(name) {
+  return String(name || '').toLowerCase().replace(/\s*(italic|oblique|斜体)\s*/g, ' ').replace(/\s+/g, ' ').trim()
+}
+function bubbleFontStemKey(stem) {
+  var s = String(stem || '').trim().toLowerCase()
+  if (!s || /^(regular|normal|book|roman|standard|plain|text|常规|正常)$/.test(s)) return ''
+  return s
+}
+function bubbleFontCounterpart(family, base, wantItalic) {
+  var list = bubbleFontVariantsFor(family) || []
+  var pool = []
+  for (var i = 0; i < list.length; i++) {
+    if (list[i].weight === base.weight && !!list[i].italic === !!wantItalic) pool.push(list[i])
+  }
+  if (!pool.length) return ''
+  // 按样式名的词干配对：Italic ↔ Regular、Bold Italic ↔ Bold、Medium Italic ↔ Medium、
+  // Narrow Italic ↔ Narrow、Bold Oblique ↔ Bold。同字重可能还有 Narrow 等其它
+  // 字宽变体，不能只因为字重相同就随便取排序第一个。
+  var wantKey = bubbleFontStemKey(bubbleFontStyleStem(base.name))
+  for (var j = 0; j < pool.length; j++) {
+    if (bubbleFontStemKey(bubbleFontStyleStem(pool[j].name)) === wantKey) return pool[j].name
+  }
+  if (!wantItalic) {
+    for (var k = 0; k < pool.length; k++) {
+      if (bubbleFontStemKey(bubbleFontStyleStem(pool[k].name)) === '') return pool[k].name
+    }
+  }
+  // 命名习惯不明时，同字重同斜体方向仍然算可配对；取排序最靠前的真实 face。
+  return pool[0].name
+}
+function bubbleFontItalicChecked(family, variant, italicFlag, baseWeight) {
+  return !!(bubbleFontBaseFace(family, variant, baseWeight).italic || italicFlag === true)
+}
+// 勾选/取消斜体后的基础样式结果。
+// 勾选：基础 face 同字重有 Italic → 自动切换样式为那个 Italic face；没有 → 保留样式，
+//       仅让 italic=true 走旧版合成斜体（绝不借用其他字重的 Italic）。
+// 取消：如果基础样式本身是 Italic → 自动切回同字重非 Italic；否则只是去掉合成斜体。
+function bubbleFontItalicToggleResult(family, variant, baseWeight, checked) {
+  var raw = String(variant == null ? '' : variant).trim()
+  var base = bubbleFontBaseFace(family, raw, baseWeight)
+  if (checked) {
+    if (!base.italic) {
+      var it = bubbleFontCounterpart(family, base, true)
+      if (it) raw = it
+    }
+    return { variant: raw, italic: true }
+  }
+  if (base.italic) {
+    var upright = bubbleFontCounterpart(family, base, false)
+    raw = upright || ''
+  }
+  return { variant: raw, italic: false }
+}
+// 从样式下拉选了一个具体 face：带 Italic 自动勾选斜体，非 Italic 自动取消斜体；
+// 「加粗」是独立的状态效果，这里不改它。
+function bubbleFontStyleSelectResult(family, variantName, baseWeight) {
+  var name = String(variantName == null ? '' : variantName).trim()
+  if (!name) return { variant: '', italic: false }
+  var face = bubbleFontNamedFace(family, name)
+  if (!face) face = bubbleFontVariantInfo(name)
+  return { variant: name, italic: !!face.italic }
+}
+// 换字体家族时样式重置为该家族默认 face；若斜体勾选框还开着，就尝试匹配同字重 Italic，
+// 匹配不到则保留勾选并走旧版斜体（保持之前的用户意图）。
+function bubbleFontFamilyResetResult(family, oldVariant, oldItalicFlag, baseWeight) {
+  var wantItalic = bubbleFontItalicChecked(family, oldVariant, oldItalicFlag, baseWeight)
+  return bubbleFontItalicToggleResult(family, '', baseWeight, wantItalic)
+}
+// 统一渲染入口。bold/italic 是原有勾选框，叠加在选定的基础 face 上：
+// 加粗 → 优先真实使用「比基础字重更重一级」的 face（样式字段/基础样式不变）；
+// 没有更重 face → 按旧版 CSS 加粗（普通模块 700；余额旧默认 800 勾选后 900）。
+// 斜体 → 若基础 face 已带 Italic 或勾选 italic 则 italic；斜体配对绝不借用其他字重的 Italic。
 function bubbleFontCssOf(family, variant, bold, italic, baseWeight) {
   var fam = String(family || BUBBLE_DEFAULT_FONT_FAMILY)
   var raw = String(variant == null ? '' : variant).trim()
-  var explicit = !!raw && raw !== '无'
-  var weight = Number(baseWeight) || 400
-  var slant = false
-  if (explicit) {
-    var info = bubbleFontVariantInfo(raw)
-    weight = info.weight
-    slant = info.italic
-  } else {
-    if (bold) weight = Math.max(weight, weight >= 800 ? 900 : 700)
-    if (italic) slant = true
+  var bw = Number(baseWeight) || 400
+  var base = bubbleFontBaseFace(fam, raw, bw)
+  var weight = base.weight
+  var slant = !!(base.italic || italic === true)
+  if (bold) {
+    var list = bubbleFontVariantsFor(fam) || []
+    var nextWeight = 0
+    for (var i = 0; i < list.length; i++) {
+      var w = Number(list[i].weight) || 400
+      if (w > base.weight && (!nextWeight || w < nextWeight)) nextWeight = w
+    }
+    if (nextWeight) weight = nextWeight
+    else if (!raw && !base.italic && bw >= 800) weight = 900 // 旧余额模块 800 → 900
+    else weight = Math.max(700, base.weight) // 旧版 CSS 加粗；对已比 700 更重者不再变轻
   }
   return { family: fam, weight: weight, italic: slant, fontStyle: slant ? 'italic' : 'normal' }
 }
@@ -13032,12 +13220,21 @@ var bubbleSysFontByFamily = {}
 var bubbleSysFontTried = false
 var bubbleSysFontLoading = false
 var bubbleSysFontWaiters = []
+// 字体检测结果晚于首屏到达时，按「基础 face + 加粗下一字重 + 同字重斜体」重新排版一次。
+// 编辑器预览与正在显示的真实模块泡泡共用同一个解析入口，两处会同步更新。
+function bubbleFontDataChanged() {
+  try { if (typeof renderBubblePv === 'function' && bubblePvEl && bubblePvEl.isConnected) renderBubblePv() } catch (err) {}
+  try {
+    if (bubbleShown && Array.isArray(bubbleLiveMods) && typeof bubbleRenderModules === 'function') bubbleRenderModules(bubbleLiveMods)
+  } catch (err) {}
+}
 function bubbleFlushFontWaiters() {
   var waiters = bubbleSysFontWaiters.slice()
   bubbleSysFontWaiters = []
   for (var i = 0; i < waiters.length; i++) {
     try { waiters[i]() } catch (err) {}
   }
+  try { bubbleFontDataChanged() } catch (err) {}
 }
 function refreshSystemFonts(onDone) {
   if (typeof onDone === 'function') bubbleSysFontWaiters.push(onDone)
@@ -13086,8 +13283,17 @@ function refreshSystemFonts(onDone) {
       } catch (err) {}
       bubbleSysFontLoading = false
       bubbleFlushFontWaiters()
-    }).catch(function () { bubbleSysFontLoading = false; bubbleFlushFontWaiters() })
-  } catch (err) { bubbleSysFontLoading = false; bubbleFlushFontWaiters() }
+    }).catch(function () {
+      // 自动预热可能因尚无用户手势被拒绝：允许下一次手势或打开下拉时重试。
+      bubbleSysFontLoading = false
+      bubbleSysFontTried = false
+      bubbleFlushFontWaiters()
+    })
+  } catch (err) {
+    bubbleSysFontTried = false
+    bubbleSysFontLoading = false
+    bubbleFlushFontWaiters()
+  }
 }
 function bubbleRgbSelect(current, cb) {
   var wrap = document.createElement('div')
@@ -13396,9 +13602,10 @@ function bubbleFontEditRow(getVal, setVal, getStyle, setStyle) {
         o.textContent = flab
         o.style.fontFamily = fv
         o.addEventListener('click', function () {
+          var oldValue = currentVal()
           if (setVal) setVal(fv)
-          // 换字体家族时旧样式名不再沿用；由用户按新字体的实际样式选择。
-          if (setStyle) setStyle('')
+          // 真正换字体家族时才重置样式；新家族若没有对应字重/斜体，由 setter 回退旧版合成效果。
+          if (setStyle && !sameFamily(oldValue, fv)) setStyle('')
           closeMenus()
           syncHeads()
           fillFamily()
@@ -13479,18 +13686,38 @@ function bubbleFontEditRow(getVal, setVal, getStyle, setStyle) {
   syncHeads()
   fillFamily()
   fillStyle()
+  // 供外部「斜体」勾选框/程序化改样式后，立即刷新这两个下拉的显示内容。
+  row.__dshwFontSync = syncHeads
   return row
 }
-// 模块/气泡行的常用封装：选择具体样式时写入 fontVariant 并清掉旧的加粗/斜体开关，
-// 使“样式”下拉选到的实际字重（Light/Regular/Semibold/Bold/Black…）立即生效。
+function bubbleFontSyncRow(row) {
+  try { if (row && typeof row.__dshwFontSync === 'function') row.__dshwFontSync() } catch (err) {}
+}
+function bubbleFontBaseWeightOf(m) { return m && m.type === 'balance' ? 800 : 400 }
+// 选具体样式：只同步「斜体」勾选框（选到带 Italic 的样式自动勾、选到直立体自动取消）；
+// 「加粗」是独立的升级字重效果，绝不在这里清掉。
 function bubbleFontEditRowForModule(m, onChange) {
   var changed = typeof onChange === 'function' ? onChange : function () {}
   return bubbleFontEditRow(
     function () { return m.fontFamily || '' },
     function (v) { m.fontFamily = v || ''; changed() },
     function () { return m.fontVariant || '' },
-    function (v) { m.fontVariant = v || ''; if (v) { m.bold = false; m.italic = false } changed() }
+    function (v) {
+      var baseWeight = bubbleFontBaseWeightOf(m)
+      var result = v
+        ? bubbleFontStyleSelectResult(m.fontFamily || '', v, baseWeight)
+        : bubbleFontFamilyResetResult(m.fontFamily || '', m.fontVariant || '', m.italic === true, baseWeight)
+      m.fontVariant = result.variant
+      m.italic = result.italic
+      changed()
+    }
   )
+}
+// 点击/取消「斜体」勾选框：同字重 Italic ↔ 非 Italic 自动换样式；找不到配对则只切合成效果。
+function bubbleFontApplyItalicToggle(m, checked) {
+  var result = bubbleFontItalicToggleResult(m.fontFamily || '', m.fontVariant || '', bubbleFontBaseWeightOf(m), checked)
+  m.fontVariant = result.variant
+  m.italic = result.italic
 }
 function moduleTypeName(t, m) {
   if (BUBBLE_CLOCK_META[t]) return BUBBLE_CLOCK_META[t].label
@@ -14182,7 +14409,10 @@ function renderModuleEditor() {
   sec.textContent = '样式'
   moduleBodyEl.appendChild(sec)
   // 字体
-  moduleBodyEl.appendChild(bubbleFontEditRowForModule(m))
+  var fullFontRowEl = bubbleFontEditRowForModule(m, function () {
+    try { if (glyphRow && glyphRow.__dshwSyncStyleChecks) glyphRow.__dshwSyncStyleChecks() } catch (err) {}
+  })
+  moduleBodyEl.appendChild(fullFontRowEl)
   // 字号
   var sizeRow = document.createElement('div')
   sizeRow.className = 'dshwv-audiorow'
@@ -14206,6 +14436,7 @@ function renderModuleEditor() {
   // 字形:加粗/斜体/下划线
   var glyphRow = document.createElement('div')
   glyphRow.className = 'dshwv-audiorow'
+  var glyphChecks = {}
   function glyphBox(label, key) {
     var lab = document.createElement('label')
     lab.style.display = 'inline-flex'
@@ -14214,8 +14445,16 @@ function renderModuleEditor() {
     lab.style.marginRight = '10px'
     var cb = document.createElement('input')
     cb.type = 'checkbox'
-    cb.checked = !!m[key]
-    cb.addEventListener('change', function () { m[key] = cb.checked })
+    cb.checked = key === 'italic'
+      ? bubbleFontItalicChecked(m.fontFamily || '', m.fontVariant || '', m.italic === true, bubbleFontBaseWeightOf(m))
+      : !!m[key]
+    cb.addEventListener('change', function () {
+      if (key === 'italic') {
+        bubbleFontApplyItalicToggle(m, cb.checked)
+        bubbleFontSyncRow(fullFontRowEl)
+      } else m[key] = cb.checked
+    })
+    glyphChecks[key] = cb
     var tx = document.createElement('span')
     tx.textContent = label
     lab.appendChild(cb)
@@ -14225,6 +14464,11 @@ function renderModuleEditor() {
   glyphRow.appendChild(glyphBox('加粗', 'bold'))
   glyphRow.appendChild(glyphBox('斜体', 'italic'))
   glyphRow.appendChild(glyphBox('下划线', 'ul'))
+  glyphRow.__dshwSyncStyleChecks = function () {
+    try {
+      glyphChecks.italic.checked = bubbleFontItalicChecked(m.fontFamily || '', m.fontVariant || '', m.italic === true, bubbleFontBaseWeightOf(m))
+    } catch (err) {}
+  }
   moduleBodyEl.appendChild(glyphRow)
   // 颜色(峰谷的通用色省略:高峰/空闲色已在顶部各自设置)
   if (!isPeak) {
@@ -23428,6 +23672,17 @@ function pollLastTurn() {
 }
 setInterval(function () { pollLastTurn(); pollWaitState() }, 1000)
 }
+// 字体样式（加粗升级字重 / 同字重 Italic 匹配）需要系统实际 face 列表。
+// 不自动弹权限框：页面首次点击/按键时（有用户激活）静默请求一次；若被拒绝/暂无权限，
+// refreshSystemFonts 会复位 tried，后续点击仍可重试；成功后不再重复查询。
+try {
+  var bubbleFontWarmup = function () {
+    if (bubbleSysFontTried || bubbleSysFontLoading) return
+    try { refreshSystemFonts() } catch (err) {}
+  }
+  document.addEventListener('click', bubbleFontWarmup, true)
+  document.addEventListener('keydown', bubbleFontWarmup, true)
+} catch (err) {}
 // 主界面检测通过（或稍后由 MutationObserver 检测到）后执行挂件初始化；非主界面不启动
 try { dshwTryStart(true) } catch (err) {}
 })()
